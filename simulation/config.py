@@ -28,4 +28,34 @@ class SimulationConfig:
     first_brake_suspension_failure_probability: float = 0.10
     retest_failure_probability: float = 0.20
 
-    # TODO(İrem): Define run termination, input validation, and experiment factors.
+    # Arrivals stop after this many minutes; vehicles already in the system
+    # keep draining through the remaining stations until they finish.
+    arrival_window_minutes: float = 8 * 60
+    # Lower bound applied to every sampled service duration (O1 assumption).
+    min_service_duration: float = 0.1
+
+    def __post_init__(self) -> None:
+        for capacity_name in (
+            "registration_clerks",
+            "emissions_lanes",
+            "brake_suspension_lanes",
+            "mechanics",
+        ):
+            if getattr(self, capacity_name) < 1:
+                raise ValueError(f"{capacity_name} must be at least 1")
+
+        for probability_name in (
+            "first_emissions_failure_probability",
+            "first_brake_suspension_failure_probability",
+            "retest_failure_probability",
+        ):
+            value = getattr(self, probability_name)
+            if not 0.0 <= value <= 1.0:
+                raise ValueError(f"{probability_name} must be between 0 and 1")
+
+        if self.interarrival_mean <= 0:
+            raise ValueError("interarrival_mean must be positive")
+        if self.arrival_window_minutes <= 0:
+            raise ValueError("arrival_window_minutes must be positive")
+        if self.min_service_duration < 0:
+            raise ValueError("min_service_duration must not be negative")

@@ -4,7 +4,7 @@
 
 Team members: Ceren and İrem
 
-This foundation defines the baseline inputs and the interfaces for a future SimPy model, statistical analysis, and 2D animation. The model entry point currently raises `NotImplementedError`.
+This foundation defines the baseline inputs and the interfaces for the SimPy model, statistical analysis, and 2D animation. `run_simulation` is implemented; statistical analysis, experiments, and animation are still pending.
 
 ## Local setup and Codex Cloud
 
@@ -27,10 +27,12 @@ Run `python -m pytest` from the repository root once tests are added. Use a feat
 
 ## Integration
 
-- `simulation.config.SimulationConfig` holds baseline distribution parameters in minutes, resource capacities, and failure probabilities. Use `dataclasses.replace` to derive scenario inputs from the baseline.
-- İrem implements `run_simulation(config, seed) -> SimulationResult`. Each call will return a run seed, a mapping of named numeric metrics, and a time-ordered tuple of `SimulationEvent` records. İrem defines the run duration, measurement rules, and metric names.
-- Ceren's replication module will call the model with distinct seeds and pass run-level metrics to the confidence interval, required replication, and campaign analysis modules.
-- Ceren's event logger will collect timestamped vehicle transitions. The animation controller will consume those records and expose frame state for İrem's Matplotlib visual interface. The team will agree on station and event names during integration.
+- `simulation.config.SimulationConfig` holds baseline distribution parameters in minutes, resource capacities, and failure probabilities. Use `dataclasses.replace` to derive scenario inputs from the baseline. Arrivals stop at `arrival_window_minutes` (8 hours by default); vehicles already in the system keep draining afterwards. `min_service_duration` floors every sampled service time (default 0.1 minutes).
+- `run_simulation(config, seed) -> SimulationResult` is implemented in `simulation/model.py`. Stations are named `"registration"`, `"emissions"`, `"brake_suspension"`, and `"adjustment"`. `SimulationEvent.event_type` is one of: `arrival`, `queue_enter`, `service_start`, `service_end`, `test_pass`, `test_fail_first`, `test_fail_retest`, `departure`, `rejected`.
+- `SimulationResult.metrics` keys: `vehicles_arrived`, `vehicles_passed_direct`, `vehicles_passed_retest`, `vehicles_rejected`, `rejection_rate`, `avg_time_in_system(_passed_direct|_passed_retest|_rejected)`, `avg_number_in_system`, `simulation_duration_minutes`, and per station (`registration`/`emissions`/`brake_suspension`/`adjustment`): `avg_delay_<station>`, `avg_queue_length_<station>`, `utilization_<station>`.
+- Ceren's replication module can call the model with distinct seeds and pass these run-level metrics to the confidence interval, required replication, and campaign analysis modules.
+- Ceren's event logger / animation controller can replay the `events` tuple directly (it is already in nondecreasing time order) to drive frame state for İrem's Matplotlib visual interface — no additional transformation of station/event names should be needed.
+- `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, FCFS capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
 
 ## Responsibilities
 
