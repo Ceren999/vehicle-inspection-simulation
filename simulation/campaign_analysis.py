@@ -1,36 +1,15 @@
 """Compare baseline and pre-inspection campaign scenarios with independent runs."""
 
 from dataclasses import dataclass, replace
-from math import sqrt
 from numbers import Integral, Real
-from statistics import variance
 
 import numpy as np
 import pandas as pd
-from scipy.stats import t
 
+from .analysis import _METRICS, _metric_values, _welch_half_width, plot_scenario_means
 from .confidence_intervals import confidence_interval
 from .config import SimulationConfig
 from .replications import replicate
-
-
-_STATIONS = ("registration", "emissions", "brake_suspension", "adjustment")
-_METRICS = {
-    "avg_time_in_system": ("Average time in system", "minutes"),
-    "avg_time_in_system_passed_direct": ("Average time in system, direct pass", "minutes"),
-    "avg_time_in_system_passed_retest": ("Average time in system, re-test pass", "minutes"),
-    "avg_time_in_system_rejected": ("Average time in system, rejected", "minutes"),
-    "avg_number_in_system": ("Average number in system", "vehicles"),
-    "simulation_duration_minutes": ("Observation period", "minutes"),
-    "rejection_rate": ("Rejection rate", "proportion"),
-    "vehicles_arrived": ("Vehicles admitted and processed", "vehicles per run"),
-    "vehicles_passed_direct": ("Vehicles passed directly", "vehicles per run"),
-    "vehicles_passed_retest": ("Vehicles passed after re-test", "vehicles per run"),
-    "vehicles_rejected": ("Vehicles rejected", "vehicles per run"),
-    **{f"avg_delay_{station}": (f"Mean visit wait, {station}", "minutes") for station in _STATIONS},
-    **{f"avg_queue_length_{station}": (f"Average queue length, {station}", "vehicles") for station in _STATIONS},
-    **{f"utilization_{station}": (f"Resource utilization, {station}", "proportion") for station in _STATIONS},
-}
 
 
 @dataclass(frozen=True, eq=False)
@@ -58,29 +37,6 @@ def campaign_configs(config: SimulationConfig) -> tuple[SimulationConfig, Simula
         first_brake_suspension_failure_probability=0.05,
     )
     return baseline, campaign
-
-
-def _metric_values(runs: pd.DataFrame, metric: str, scenario: str) -> list[float]:
-    if metric not in runs.columns:
-        raise ValueError(f"{scenario} is missing required model metric {metric!r}")
-    values = runs[metric]
-    if values.dtype.kind not in "iuf" or not np.isfinite(values.to_numpy(dtype=float, na_value=np.nan)).all():
-        raise ValueError(f"{scenario} metric {metric!r} requires finite numeric observations")
-    return values.astype(float).tolist()
-
-
-def _welch_half_width(baseline: list[float], campaign: list[float], conf: float) -> float:
-    baseline_component = variance(baseline) / len(baseline)
-    campaign_component = variance(campaign) / len(campaign)
-    total = baseline_component + campaign_component
-    if total == 0:
-        return 0.0
-    # Normalize before squaring to keep the degrees-of-freedom calculation stable.
-    df = 1 / (
-        (baseline_component / total) ** 2 / (len(baseline) - 1)
-        + (campaign_component / total) ** 2 / (len(campaign) - 1)
-    )
-    return float(t.isf((1 - conf) / 2, df=df) * sqrt(total))
 
 
 def run_campaign_analysis(
@@ -155,19 +111,9 @@ def plot_campaign_metric(result: CampaignResult, metric: str):
     """Return a Matplotlib figure with the two means and scenario t intervals."""
     if metric not in _METRICS:
         raise ValueError(f"unknown campaign metric: {metric!r}")
-    from matplotlib import pyplot as plt
-
-    summary = result.summary.loc[result.summary["metric"] == metric]
-    title, unit = _METRICS[metric]
-    confidence = summary["confidence_level"].iloc[0]
-    figure, ax = plt.subplots(layout="constrained")
-    ax.bar(
-        summary["scenario"].str.capitalize(),
-        summary["mean"],
-        yerr=summary["half_width"],
-        capsize=6,
-        color=["#4477AA", "#228855"],
+    summary = result.summary.rename(columns={"half_width": "ci_half_width"})
+    return plot_scenario_means(
+        summary.assign(scenario=summary["scenario"].str.capitalize()),
+        metric,
+        colors=["#4477AA", "#228855"],
     )
-    ax.set_title(f"{title}\nMeans with {confidence:.0%} confidence intervals")
-    ax.set_ylabel(unit.capitalize())
-    return figure
