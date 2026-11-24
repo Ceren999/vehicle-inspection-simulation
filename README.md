@@ -160,3 +160,71 @@ approximation is adequate. Repeated width checks make the stopping count
 data-dependent, so the nominal 95% interval does not guarantee exact 95%
 coverage for this sequential procedure. A zero-variance pilot can also miss
 rare variation.
+
+## Pre-inspection campaign (C4)
+
+`run_campaign_analysis(config, n=30, *, baseline_seed=1000,
+campaign_seed=None, conf=0.95)` compares two configurations built from the
+same supplied `SimulationConfig`. The baseline uses first-attempt failure
+probabilities of 0.15 for emissions and 0.10 for brake/suspension. The campaign
+uses 0.075 and 0.05, respectively. Re-test failure remains 0.20 for both.
+
+- `replications` has one row per run, with `scenario`, `replication`, `seed`
+  and the original model metrics.
+- `summary` has one row per scenario and metric with the sample mean, sample
+  count, and Student's t interval (`lower`, `upper`, `half_width`).
+- `comparison` has one row per metric with both means, `absolute_change`
+  (campaign minus baseline, in the metric's original units),
+  `percentage_change` (100 × change / baseline mean, missing for a zero
+  baseline), and the independent-sample Welch interval for the difference
+  (`difference_ci_lower`, `difference_ci_upper`). For proportions, a change
+  of −0.02 is −2 percentage points. The relative percentage change is separate.
+
+Wait metrics average station visits, including re-tests where applicable.
+Queue lengths, utilization and occupancy are time-weighted through closing
+or the final exit, whichever is later. Vehicle counts are per run.
+`vehicles_arrived` counts admitted vehicles and, because admitted vehicles
+finish, also gives total processed vehicles. Direct passes, re-test passes
+and rejections are reported separately. The model does not report vehicles
+turned away before admission or first-attempt failure counts as replication
+metrics. Outcome-specific duration averages and station waits use the
+model's zero when the corresponding group or station has no observations.
+The corresponding C4 means therefore include those zeros.
+
+Each scenario uses its root seed plus the run offset. By default the
+campaign root is `baseline_seed + n`. Explicit seed ranges must be disjoint.
+The model draws arrivals, service times and test outcomes from a shared RNG
+stream within a run. Using the same seed for two scenarios would not
+guarantee matched random inputs, so C4 uses independent samples.
+
+Welch's standard error is √(s²_baseline/n_baseline + s²_campaign/n_campaign)
+with Welch–Satterthwaite degrees of freedom. If both sample variances are
+zero, the estimated interval has zero width. Small samples can miss rare
+variation, and an interval containing zero does not establish a statistically
+clear difference at the stated level. The intervals are per metric, without
+a multiple-comparison adjustment. The 30-run default demonstrates the
+workflow. Use C3 with a justified half-width target in the metric's units
+to assess scenario-mean precision. The precision of the difference also
+depends on variance in both scenarios.
+
+### Colab campaign example
+
+Run this after the repository and dependency setup cells. The result is
+illustrative. Each plot has one metric and shows scenario-mean intervals.
+
+```python
+from IPython.display import display
+
+from simulation import SimulationConfig
+from simulation.campaign_analysis import plot_campaign_metric, run_campaign_analysis
+
+result = run_campaign_analysis(SimulationConfig(), n=30, conf=0.95)
+display(result.summary.round(3))
+display(result.comparison.round(3))
+
+for metric in ("avg_time_in_system", "avg_delay_emissions"):
+    display(plot_campaign_metric(result, metric))
+
+# Optional CSV export in the notebook's working directory.
+# result.comparison.to_csv("campaign_comparison.csv", index=False)
+```
