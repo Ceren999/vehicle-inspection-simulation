@@ -147,24 +147,118 @@ validity for real inspection stations. The model also preserves zeros used
 for empty outcome groups or stations with no visits. Interpret those metrics
 along with the corresponding sample counts.
 
-## Illustrative simulation results
+## Final C4 pre-inspection campaign experiment
 
-The following values are reproducible demonstrations on the model from
-`origin/main` at `d80bd02` with the defaults listed above, except where
-specified. They are rounded for presentation. No result below is a final
-project estimate.
+### Design and precision plan
 
-| Demonstration | Exact run settings | Observed output |
-|---|---|---|
-| Single baseline run | Seed 42 | 129 vehicles admitted, 101 direct passes, 25 passes after re-test and 3 rejections. The 480-minute arrival window drained at minute 741.671. |
-| C1/C2 mean time in system | Six baseline runs, seeds 1000–1005, 95% interval | Mean 70.556 min, t interval [48.751, 92.360] min |
-| C3 mean time in system | Ten-run pilot, seeds 2000–2009, 3-minute half-width target, cap 12, 95% interval | Pilot estimate 393 runs. Twelve were performed, through seed 2011, with a final half-width of 16.580 min. The target was not met. |
-| C4/C5 mean time in system | Six runs per scenario, baseline seeds 3000–3005, campaign seeds 4000–4005, 95% interval | Baseline 71.387 min, campaign 67.166 min, difference −4.222 min, Welch interval [−31.364, 22.921] min |
-| C4/C5 mean rejection rate | Same campaign runs and confidence level | Baseline 4.108%, campaign 2.969%, difference −1.139 percentage points, Welch interval [−3.126, 0.847] percentage points |
-| C6/C7 diagnostic playback | One baseline run, seed 42, arrival window reduced to 12 min | 86 events, 27 HTML frames, 5 exits and 0 rejections |
+Both scenarios use the baseline service distributions, capacities,
+480-minute arrival window and 0.1-minute service floor listed above. Only
+the first-attempt failure probabilities differ.
 
-Both illustrated campaign intervals include zero. The demonstrated samples
-do not establish a clear campaign effect on either metric.
+| SimulationConfig field | Baseline | Campaign |
+|---|---:|---:|
+| `first_emissions_failure_probability` | 0.150 | 0.075 |
+| `first_brake_suspension_failure_probability` | 0.100 | 0.050 |
+| `retest_failure_probability` | 0.200 | 0.200 |
+
+The prespecified primary outcome was mean time in the system
+(`avg_time_in_system`). The metrics in the remaining results rows were
+secondary. The analysis used 95% two-sided intervals. Before running the
+pilot, we chose a practical half-width target of **5 minutes** for the
+primary difference. Five minutes is close to one baseline mean interarrival
+interval and provides a practical scale for interpreting waiting-time
+effects. The project materials give no instructor-mandated precision
+target. For planning, the target for each scenario mean was 3.5 minutes.
+Combining two half-widths of approximately 3.5 minutes in quadrature
+gives about 5 minutes when the critical values are similar.
+
+C3 ran a fixed 30-replication pilot for each scenario. Baseline pilot
+seeds were 1000–1029 and campaign pilot seeds were 2000–2029. The larger
+C3 projection determined the common final sample size, subject to a floor
+of 100 and a computational cap of 800 per scenario. The final sample used
+fresh seeds and excluded the pilot, with no additional stopping checks.
+
+| Estimand | Pilot runs | Pilot half-width (min) | C3 projected runs | Final runs per scenario | Target half-width (min) | Observed half-width (min) |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline mean | 30 | 10.630 | 277 | 277 | 3.500 | 2.917 |
+| Campaign mean | 30 | 8.781 | 189 | 277 | 3.500 | 2.143 |
+| Campaign minus baseline | — | — | — | 277 | 5.000 | 3.613 |
+
+Final seeds were 10000–10276 for baseline and 20000–20276 for campaign.
+All three precision targets were met. The fixed final sample was chosen
+from pilot variance and prespecified precision. Final effect estimates
+and interval signs played no role in that choice.
+
+### Results
+
+Each row averages the metric across 277 independent replications per
+scenario. Differences are campaign minus baseline, and intervals are
+pointwise 95% Welch intervals for that difference. The rate and
+utilization means are displayed in percent, with their differences and
+bounds in percentage points. Other differences retain the listed units.
+
+| Metric | Unit of mean | Baseline | Campaign | Difference | 95% interval for difference |
+|---|---|---:|---:|---:|---:|
+| `avg_time_in_system` | min | 78.441 | 57.517 | −20.924 | [−24.537, −17.312] |
+| `avg_delay_emissions` | min | 36.693 | 27.495 | −9.198 | [−12.239, −6.157] |
+| `avg_delay_brake_suspension` | min | 3.698 | 4.301 | +0.602 | [+0.155, +1.050] |
+| `avg_delay_adjustment` | min | 27.387 | 7.698 | −19.689 | [−22.480, −16.898] |
+| `avg_queue_length_adjustment` | vehicles | 1.297 | 0.213 | −1.084 | [−1.213, −0.955] |
+| `utilization_adjustment` | % | 68.642 | 37.895 | −30.747 | [−32.992, −28.503] |
+| `rejection_rate` | % | 4.820 | 2.466 | −2.354 | [−2.641, −2.066] |
+| `vehicles_arrived` | vehicles per run | 119.083 | 119.336 | +0.253 | [−1.633, +2.139] |
+| `vehicles_passed_direct` | vehicles per run | 91.119 | 104.765 | +13.646 | [+11.964, +15.329] |
+| `vehicles_passed_retest` | vehicles per run | 22.213 | 11.617 | −10.596 | [−11.253, −9.938] |
+| `vehicles_rejected` | vehicles per run | 5.751 | 2.953 | −2.798 | [−3.152, −2.444] |
+
+The primary result estimates a **20.924-minute reduction** in mean time
+in the system under the modeled campaign. The individual Student t
+intervals are [75.524, 81.358] minutes for baseline and [55.374, 59.661]
+minutes for campaign. The difference interval remains entirely below
+zero and is narrow enough to satisfy the specified precision target.
+
+The exploratory station metrics show less waiting at emissions and
+adjustment but slightly longer waiting at brake/suspension. This suggests
+that operational planning should examine downstream queues as first-pass
+rates rise. The rejection-rate change is −2.354 percentage points, about a
+49% relative reduction from baseline. The admitted-vehicle difference is
+inconclusive because its interval includes zero. The model keeps arrivals
+open for the same period in both scenarios and completes all admitted
+vehicles, so the analysis does not establish increased admission capacity.
+
+These conclusions apply to the modeled inputs, including the assumed
+halving of first-attempt failure probabilities. There are no cost inputs
+for implementation, staffing or customer time, so this study does not
+estimate net savings or economic feasibility. Secondary intervals are
+exploratory and unadjusted for multiplicity. Empirical validation and
+sensitivity to assumptions remain important before a real deployment.
+
+### Reproduction record and artifacts
+
+The simulation and analysis source is Git commit
+`9f12e680a3f0056f64bd20ea7832e922299ee001`. The experiment ran on Linux
+x86-64 with Python 3.12.14 and the pinned project packages.
+[The machine-readable record](../results/ceren_campaign/reproducibility.json)
+lists both full configurations, seed ranges, selected metrics, methods,
+package versions and precision settings.
+
+From the repository root with dependencies installed, use a new output
+directory. The script checks that the simulation and requirements match the
+recorded revision.
+
+```bash
+MPLBACKEND=Agg python -m scripts.run_ceren_campaign /tmp/ceren-campaign-rerun \
+  --model-commit 9f12e680a3f0056f64bd20ea7832e922299ee001
+```
+
+- [Final replications](../results/ceren_campaign/replication_results.csv), [scenario summary](../results/ceren_campaign/scenario_summary.csv), [scenario comparison](../results/ceren_campaign/scenario_comparison.csv) and [precision plan](../results/ceren_campaign/replication_planning.csv)
+- [Primary means](../results/ceren_campaign/primary_means.png), [primary difference](../results/ceren_campaign/primary_difference.png), [adjustment wait difference](../results/ceren_campaign/adjustment_wait_difference.png) and [rejection rate difference](../results/ceren_campaign/rejection_rate_difference.png)
+
+The full rerun reproduced all nine artifacts byte for byte in the same
+environment. Recalculation from the 554 raw runs checked all 46 scenario
+mean intervals and 23 Welch difference intervals. The figures are
+generated directly from these final tables. Values shown in the report
+are rounded, and the CSVs retain the numeric source values.
 
 ## Notebook readiness
 
@@ -174,28 +268,25 @@ C1–C7 analyses, event CSV, and Matplotlib HTML. Its output directory is
 created outside the checkout, so the graph and exports leave tracked
 repository files untouched.
 
-A clean Python 3.12.14 Jupyter kernel in Codex Cloud executed all nine
-code cells. The kernel began with Jupyter tooling and installed the
-project requirements from the notebook's setup cell. The run verified
-the import path, the analysis CSVs, vehicle-event CSV, and the 27-frame
-HTML output. All eight Python example blocks in the README also executed
-in the cloud terminal. The frontend callback example only defines a
-callback for İrem's renderer. This was a headless notebook execution. A live Google Colab
-session and browser rendering remain to be checked on the hosted runtime.
+A fresh Python 3.12.14 Jupyter kernel in Codex Cloud installed the
+pinned dependencies in the setup cell and executed all nine code cells
+from the GitHub checkout at `9f12e68`. Verification checked the import
+path, three analysis CSVs, the 86-row vehicle-event CSV and all 27
+embedded HTML animation frames. The notebook's small examples remain
+illustrative. The campaign results above come from the separately
+documented fixed-size experiment.
+
+This was headless Jupyter verification. Access to the Google Colab URL
+was blocked by HTTP 403 in the available environment, so live Colab
+execution, hosted-runtime behavior and browser playback were not tested.
+The README provides manual verification steps.
 
 ## Remaining project delivery
 
-1. Agree on primary metrics, precision targets, and scenario comparisons
-   before generating final samples. Save the configurations, seeds, run
-   counts, raw tables and confidence intervals with the final results.
-2. Integrate İrem's emissions-lane and second-mechanic experiment outputs
-   with the C5 tables once available. Their final designs and results were
-   outside this verification.
-3. Connect İrem's visual frontend to C7 snapshots and test actual playback
-   in Google Colab. The diagnostic count preview provides the integration
-   reference.
-4. Review model assumptions and simulated behavior together. Where
-   observations or instructor reference values are available, use them to
-   assess external validity before drawing real-world conclusions.
-5. Complete the joint report and presentation with verified final results,
-   agreed limitations and reproducible experiment settings.
+1. Integrate İrem's emissions-lane and second-mechanic findings with the
+   final scenario tables once available.
+2. Connect İrem's visual frontend to C7 snapshots and check hosted Colab
+   playback. Station counts are supported by the current event data.
+3. Review external model assumptions against observed or reference data
+   where available, then incorporate the final C4 results, qualifications
+   and İrem's findings into the joint report and presentation.

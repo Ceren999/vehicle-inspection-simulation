@@ -5,8 +5,10 @@
 Team members: Ceren and İrem
 
 The SimPy model, C1–C7 analysis workflow, and diagnostic animation are available.
-The [Ceren methodology and results draft](docs/ceren-methodology-and-results.md)
-records the verification evidence, illustrative results, and pending project work.
+The [Ceren methodology and results report](docs/ceren-methodology-and-results.md)
+records the final campaign experiment, reproduction commands, verification
+evidence, and pending project work. Final CSVs and figures are in
+[`results/ceren_campaign/`](results/ceren_campaign/).
 
 ## Local setup and Codex Cloud
 
@@ -27,6 +29,7 @@ Run `python -m pytest` from the repository root. Use a feature branch and open a
 2. In the first cell, set `branch` to the same GitHub branch. The selected branch must be published on GitHub for Colab to clone it.
 3. Run the cells in order. The setup cell clones the repository into the runtime, switches to its root, and installs the pinned requirements in the notebook kernel. If Colab prompts you to restart after installation, restart the session and run the cells again.
 4. Subsequent cells run the model and C1–C7, then display the diagnostic animation as HTML. The notebook prints the paths to the analysis CSVs, vehicle-event CSV, and HTML file in a fresh runtime output directory. Download anything you want to keep before ending the session. Run the notebook from the top to create a new output directory for another export.
+5. To verify live Colab manually, use a fresh runtime and select **Run all**. Confirm the setup cell prints the intended commit, all four CSVs appear under the printed output path, and the animation's play and scrub controls update the station counts.
 
 The setup cell prints the checked-out commit. Use a fresh runtime to clone the
 latest version of the selected branch.
