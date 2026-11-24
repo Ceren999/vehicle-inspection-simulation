@@ -228,3 +228,109 @@ for metric in ("avg_time_in_system", "avg_delay_emissions"):
 # Optional CSV export in the notebook's working directory.
 # result.comparison.to_csv("campaign_comparison.csv", index=False)
 ```
+
+## Shared statistical analysis (C5)
+
+`simulation.analysis` turns existing C1 replication results into numeric
+tables for reporting, plotting, and CSV export. C4 uses the same Welch
+calculation and scenario-mean plot.
+
+| Function | Result |
+|---|---|
+| `replication_table(data)` | Copy of a labeled DataFrame, or a combined table from a mapping of scenario names to unlabeled C1 DataFrames |
+| `summarize_scenarios(data, *, metrics=None, conf=0.95)` | One row per scenario and metric with `n`, `mean`, `sample_std`, `ci_lower`, `ci_upper`, `ci_half_width`, `confidence_level` and `unit` |
+| `compare_scenarios(data, baseline, *, metrics=None, conf=0.95)` | One row per alternative and metric with `baseline_scenario`, `alternative_scenario`, `baseline_mean`, `alternative_mean`, `difference`, `percent_change`, `difference_ci_lower`, `difference_ci_upper`, `confidence_level` and `unit` |
+| `format_table(table, decimals=3)` | Display copy with readable column headers, rounded cells and rate formatting |
+| `prepare_plot_data(table, metric)` | Rows for one metric with a shared unit and confidence level |
+| `plot_scenario_means(summary, metric, *, colors=None)` | Matplotlib figure with scenario means and their t intervals |
+| `plot_scenario_differences(comparison, metric)` | Matplotlib figure with zero reference and Welch difference intervals |
+| `export_analysis_csv(output_dir, replications, summary, comparison)` | Paths to `replication_results.csv`, `scenario_summary.csv` and `scenario_comparison.csv` |
+
+Replication tables begin with `scenario`, `replication` and `seed`, followed
+by original metric columns. Summary and comparison tables use `metric` for
+the original name. Time and delay are minutes. Queue lengths and occupancy
+are time-weighted numbers of vehicles. Outcome counts are vehicles per run.
+Rejection rate and resource utilization are proportions. Unknown metrics
+keep a missing unit and relative percentage change.
+
+Differences are **alternative minus baseline**. Raw proportions remain on
+the 0–1 scale. A difference of 0.02 corresponds to 2 percentage points.
+Relative percent change is 100 × difference / baseline mean and is undefined
+when the baseline is zero. Use `format_table` for display and the numeric
+tables for analysis and export. CSV export uses UTF-8, creates the output
+directory and refuses to overwrite existing files. Use a fresh directory
+for each export. With Pandas, use `float_precision="round_trip"` when reading
+CSV to preserve floating-point precision.
+
+### Colab analysis examples
+
+Run these cells after the repository and dependency setup. The small runs
+demonstrate the workflow.
+
+```python
+from IPython.display import display
+
+from simulation import SimulationConfig
+from simulation.analysis import (
+    compare_scenarios,
+    export_analysis_csv,
+    format_table,
+    plot_scenario_differences,
+    plot_scenario_means,
+    replication_table,
+    summarize_scenarios,
+)
+from simulation.campaign_analysis import run_campaign_analysis
+
+config = SimulationConfig()
+campaign = run_campaign_analysis(config, n=6)
+runs = replication_table(campaign.replications)
+summary = summarize_scenarios(runs)
+comparison = compare_scenarios(runs, baseline="baseline")
+
+for table in (runs, summary, comparison):
+    print(table.columns.tolist())
+
+metric = "avg_time_in_system"
+display(format_table(summary.query("metric == @metric")))
+display(format_table(comparison.query("metric == @metric")))
+display(plot_scenario_means(summary, metric))
+display(plot_scenario_differences(comparison, metric))
+
+# Optional export. Choose a fresh directory for each result set.
+# export_analysis_csv("outputs/c5-campaign-demo", runs, summary, comparison)
+```
+
+For I5 or the second-mechanic experiment, pass İrem's existing C1 tables
+with a label for each configuration. This generic example labels three
+independent batches from the same configuration to demonstrate the interface.
+
+```python
+from simulation.replications import replicate
+
+labeled_runs = replication_table({
+    "reference": replicate(config, n=4, base_seed=2000),
+    "batch_a": replicate(config, n=4, base_seed=2010),
+    "batch_b": replicate(config, n=4, base_seed=2020),
+})
+selected = ["avg_delay_emissions", "rejection_rate"]
+batch_summary = summarize_scenarios(labeled_runs, metrics=selected)
+batch_comparison = compare_scenarios(labeled_runs, "reference", metrics=selected)
+display(format_table(batch_summary))
+display(format_table(batch_comparison))
+```
+
+Each scenario and selected metric needs at least two finite numeric values.
+Missing or invalid observations raise an error naming the scenario and metric.
+Select a common subset with `metrics` when inputs report different columns.
+Model-reported zeros are preserved, including zeros used when a subgroup
+has no observations. Constant samples yield zero-width mean intervals.
+
+Within each scenario, replication IDs and seeds must be unique. Welch
+comparisons require disjoint seeds for each baseline–alternative pair. The
+caller is responsible for independent sampling. Matching seeds do not
+establish pairing. Student t intervals assume independent observations and
+depend on normality or an adequate approximation for the mean. A difference
+interval containing zero does not establish a clear difference at the stated
+level. Intervals have no multiple-comparison adjustment. Small examples do
+not establish adequate precision for final conclusions.
