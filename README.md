@@ -4,7 +4,7 @@
 
 Team members: Ceren and İrem
 
-This foundation defines the baseline inputs and the interfaces for the SimPy model, statistical analysis, and 2D animation. `run_simulation` is implemented; statistical analysis, experiments, and animation are still pending.
+This foundation defines the baseline inputs and the interfaces for the SimPy model, statistical analysis, and 2D animation. `run_simulation` is implemented. Multiple replications and confidence intervals are available. Experiments and animation are pending.
 
 ## Local setup and Codex Cloud
 
@@ -43,3 +43,59 @@ Run `python -m pytest` from the repository root once tests are added. Use a feat
 | İrem | Core SimPy model, vehicle routing, resources, performance measurements, experiment factors, and visual animation interface |
 | Ceren | Statistical replications, confidence intervals, required replication calculations, campaign analysis, event logging, animation backend/controller, and related tests |
 | Both | Verification, validation, integration, reporting, and presentation |
+
+## Replications and confidence intervals (C1/C2)
+
+- `replicate(config, n, base_seed=1000) -> pandas.DataFrame` runs the model
+  `n` times. Its columns are `replication` (starting at 1), `seed` (starting
+  at `base_seed`), and all metrics returned by the model under their original
+  names. Use a positive integer for `n` and a nonnegative integer for `base_seed`.
+- `confidence_interval(values, conf=0.95) -> ConfidenceInterval` accepts a
+  one-dimensional Pandas Series or numeric array of independent run-level
+  observations. The named tuple contains `mean`, `lower`, `upper`,
+  `half_width`, and `n` (the sample count after omitting missing values).
+  The two-sided interval uses Student's t with `n - 1` degrees of freedom
+  and standard error `sample_std / sqrt(n)`. It requires at least two finite
+  observations after dropping missing values. Constant samples yield equal
+  bounds. Exact t coverage assumes independent normal observations. With
+  nonnormal observations, coverage depends on how well the sample mean is
+  approximated by a normal distribution.
+
+### I5 integration example
+
+Run the example from the repository root or in a Colab cell after installing
+the dependencies. It produces one interval per scenario for the selected metric.
+
+```python
+from dataclasses import replace
+
+import pandas as pd
+
+from simulation import SimulationConfig
+from simulation.confidence_intervals import confidence_interval
+from simulation.replications import replicate
+
+baseline = SimulationConfig()
+rows = []
+for lanes in (1, 2, 3):
+    config = replace(baseline, emissions_lanes=lanes)
+    runs = replicate(config, n=30, base_seed=1000 + 30 * (lanes - 1))
+    interval = confidence_interval(runs["avg_delay_emissions"], conf=0.95)
+    rows.append({"emissions_lanes": lanes, **interval._asdict()})
+
+comparison = pd.DataFrame(rows)
+print(comparison)
+```
+
+To summarize another metric, select `avg_queue_length_emissions`,
+`utilization_emissions`, `avg_time_in_system`, or `rejection_rate`
+from the replication table. The example uses disjoint seed ranges across
+scenarios and reports intervals for individual scenario means.
+
+The statistics use the metrics reported by the existing model. Its arrival
+process can keep the simulation clock running until a scheduled arrival
+after closing, even when the system is already empty. This can add idle time
+to the denominator of time-weighted queue lengths, utilization, and average
+system occupancy. Confirm the measurement horizon before interpreting those
+I5 metrics. The statistical tests cover the interval calculation separately
+from the model's measurement rules.
