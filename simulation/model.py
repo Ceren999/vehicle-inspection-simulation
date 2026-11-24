@@ -106,10 +106,9 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
     first failure at a test station sends the vehicle to the shared
     adjustment bay and back to that same station's queue. A second failure
     at the same station rejects the vehicle; it then leaves the system.
-    Arrivals stop after ``config.arrival_window_minutes``, but vehicles
-    already in the system keep draining until every process finishes -
-    ``env.run()`` is called with no ``until`` so no artificial event extends
-    the measurement period beyond actual drain time.
+    Arrivals are admitted strictly before ``config.arrival_window_minutes``.
+    The observation period ends at closing or at the final vehicle exit,
+    whichever comes later.
     """
     env = simpy.Environment()
     rng = random.Random(seed)
@@ -231,11 +230,14 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
         )
 
     def arrival_process():
+        closing_time = config.arrival_window_minutes
         vehicle_id = 0
         while True:
-            yield env.timeout(rng.expovariate(1.0 / config.interarrival_mean))
-            if env.now >= config.arrival_window_minutes:
-                break
+            interarrival = rng.expovariate(1.0 / config.interarrival_mean)
+            if env.now + interarrival >= closing_time:
+                yield env.timeout(closing_time - env.now)
+                return
+            yield env.timeout(interarrival)
             vehicle_id += 1
             env.process(vehicle_process(vehicle_id))
 
