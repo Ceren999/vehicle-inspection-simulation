@@ -334,3 +334,93 @@ depend on normality or an adequate approximation for the mean. A difference
 interval containing zero does not establish a clear difference at the stated
 level. Intervals have no multiple-comparison adjustment. Small examples do
 not establish adequate precision for final conclusions.
+
+## Vehicle event logs and C7 interface (C6)
+
+C6 consumes the events already emitted by the SimPy model. Each
+`SimulationEvent` contains `time_minutes`, `vehicle_id`, `event_type` and
+an optional `station`. The four station values are `registration`,
+`emissions`, `brake_suspension` and `adjustment`.
+
+| Event | Meaning |
+|---|---|
+| `arrival` | A vehicle enters the system |
+| `queue_enter` | It joins the named station's queue |
+| `service_start` | Service begins at that station |
+| `service_end` | Service finishes at that station |
+| `test_pass` | The emissions or brake/suspension test passed |
+| `test_fail_first` | Its first attempt failed and it proceeds to adjustment |
+| `test_fail_retest` | Its second attempt at the same test failed |
+| `departure` | The vehicle exits after passing both tests |
+| `rejected` | The vehicle exits after a failed re-test |
+
+| Function | Output or behavior |
+|---|---|
+| `validate_events(events, *, complete=True)` | An `EventValidation` with `valid`, `errors` and `warnings` for one run in its supplied order |
+| `chronological_events(events)` | Tuple of original events for one run, with ties in input order. Rejects invalid record fields. |
+| `group_events_by_vehicle(events)` | Single-run mapping from vehicle ID to chronological event tuple |
+| `vehicle_timeline(events, vehicle_id)` | One vehicle's chronological tuple, empty when absent |
+| `events_to_frame(events, *, run_id=None)` | One run's table with `run_id`, `event_order`, `time_minutes`, `vehicle_id`, `event_type`, and `station` |
+| `combine_event_runs(runs)` | Stacks a mapping of nonempty string run IDs to event streams in mapping order |
+| `filter_vehicle_events(frame, vehicle_id, *, run_id=None)` | Matching rows in table order. Supply a run ID for a multi-run table. |
+| `export_events_csv(frame, path)` | UTF-8 CSV at the given path. Raises `FileExistsError` if the file already exists. |
+
+For C7, validate the original single-run stream, then consume
+`chronological_events(result.events)`. Apply tied events in their order of
+appearance. DataFrames encode this as one-based, run-local `event_order`.
+Vehicle IDs start again in each run, so use `(run_id, vehicle_id)` across
+combined data. Validation checks field values, input chronology, entry and
+exit, service order, re-test routing and rejection. A missing station on a
+station event is a warning, and the station stays missing. A valid prefix
+with no exit gives a warning if you request `complete=False`. Route
+contradictions and missing exits in complete runs are errors.
+
+The stream identifies station types but contains no physical server IDs
+or coordinates. C7 can replay station-level queues and service transitions.
+Use `result.metrics["simulation_duration_minutes"]` when playback should
+include the idle period up to closing. If the visual interface later needs
+actual lane or mechanic assignments, the smallest model extension would
+be an optional server ID on `service_start` and `service_end`, populated
+from the specific assignment made by the model.
+
+### Colab event log example
+
+Run this after the repository and dependency setup cells.
+
+```python
+from IPython.display import display
+
+from simulation import SimulationConfig, run_simulation
+from simulation.event_logging import (
+    chronological_events,
+    events_to_frame,
+    export_events_csv,
+    filter_vehicle_events,
+    validate_events,
+    vehicle_timeline,
+)
+
+result = run_simulation(SimulationConfig(), seed=42)
+report = validate_events(result.events)
+if not report.valid:
+    raise ValueError(report.errors)
+if report.warnings:
+    print(report.warnings)
+
+ordered = chronological_events(result.events)  # C7's single-run input
+frame = events_to_frame(ordered, run_id="colab-demo")
+display(frame.head())
+if ordered:
+    vehicle_id = ordered[0].vehicle_id
+    history = vehicle_timeline(ordered, vehicle_id)
+    display(filter_vehicle_events(frame, vehicle_id))
+    print(f"Vehicle {vehicle_id}: {len(history)} events")
+
+# Optional CSV export. Choose a fresh filename in an existing directory.
+# export_events_csv(frame, "vehicle_events.csv")
+```
+
+When reloading CSV with Pandas, set `float_precision="round_trip"` and set
+`run_id`, `station` and `event_type` to string dtype. Use
+`keep_default_na=False` with `na_values={"run_id": [""], "station": [""]}`
+to recover missing fields while preserving IDs such as `001` and `NA`.
