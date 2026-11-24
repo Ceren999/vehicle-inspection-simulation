@@ -34,6 +34,7 @@ Run `python -m pytest` from the repository root once tests are added. Use a feat
 - Ceren's event logger / animation controller can replay the `events` tuple directly (it is already in nondecreasing time order) to drive frame state for İrem's Matplotlib visual interface — no additional transformation of station/event names should be needed.
 - `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, FCFS capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
 - `simulation.event_graph.save_event_graph()` renders the event graph (Schruben notation) straight from the code's own routing logic and saves it as `event_graph.png` at the repository root; the notebook's "Event graph" section calls it and displays the result.
+- `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
 
 ## Responsibilities
 
