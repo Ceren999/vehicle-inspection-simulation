@@ -4,7 +4,9 @@
 
 Team members: Ceren and İrem
 
-This foundation defines the baseline inputs and the interfaces for the SimPy model, statistical analysis, and 2D animation. `run_simulation` is implemented. Multiple replications and confidence intervals are available. Experiments and animation are pending.
+The SimPy model, C1–C7 analysis workflow, and diagnostic animation are available.
+The [Ceren methodology and results draft](docs/ceren-methodology-and-results.md)
+records the verification evidence, illustrative results, and pending project work.
 
 ## Local setup and Codex Cloud
 
@@ -17,13 +19,17 @@ python -m pip install -r requirements.txt
 python -c "from simulation import SimulationConfig, run_simulation; print(SimulationConfig())"
 ```
 
-Run `python -m pytest` from the repository root once tests are added. Use a feature branch and open a pull request for team review before merging to `main`.
+Run `python -m pytest` from the repository root. Use a feature branch and open a pull request for team review before merging to `main`.
 
 ## Google Colab
 
-1. In Colab, select **File → Open notebook → GitHub**. Select this repository and the branch containing [notebooks/project_foundation.ipynb](notebooks/project_foundation.ipynb).
+1. In Colab, select **File → Open notebook → GitHub**. Select this repository and the branch containing [notebooks/project_foundation.ipynb](notebooks/project_foundation.ipynb). Use a Python 3.12 runtime. Local Python installation is unnecessary.
 2. In the first cell, set `branch` to the same GitHub branch. The selected branch must be published on GitHub for Colab to clone it.
-3. Run the cells in order. They clone the repository into the Colab runtime, install the dependencies, and show the baseline inputs and model interface. If Colab prompts you to restart after installation, restart the session and run the cells again.
+3. Run the cells in order. The setup cell clones the repository into the runtime, switches to its root, and installs the pinned requirements in the notebook kernel. If Colab prompts you to restart after installation, restart the session and run the cells again.
+4. Subsequent cells run the model and C1–C7, then display the diagnostic animation as HTML. The notebook prints the paths to the analysis CSVs, vehicle-event CSV, and HTML file in a fresh runtime output directory. Download anything you want to keep before ending the session. Run the notebook from the top to create a new output directory for another export.
+
+The setup cell prints the checked-out commit. Use a fresh runtime to clone the
+latest version of the selected branch.
 
 ## Integration
 
@@ -33,7 +39,7 @@ Run `python -m pytest` from the repository root once tests are added. Use a feat
 - Ceren's replication module can call the model with distinct seeds and pass these run-level metrics to the confidence interval, required replication, and campaign analysis modules.
 - Ceren's event logger / animation controller can replay the `events` tuple directly (it is already in nondecreasing time order) to drive frame state for İrem's Matplotlib visual interface — no additional transformation of station/event names should be needed.
 - `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, FCFS capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
-- `simulation.event_graph.save_event_graph()` renders the event graph (Schruben notation) straight from the code's own routing logic and saves it as `event_graph.png` at the repository root; the notebook's "Event graph" section calls it and displays the result.
+- `simulation.event_graph.save_event_graph()` renders the Event Graph in Schruben notation. The notebook's "Event graph" section passes an output path in the runtime's generated-output directory and displays the result.
 - `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
 
 ## Responsibilities
