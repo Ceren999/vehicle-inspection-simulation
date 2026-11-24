@@ -1,6 +1,9 @@
 """Verification tests for the vehicle inspection station SimPy model."""
 
 from dataclasses import replace
+from unittest.mock import patch
+
+import pytest
 
 from simulation import SimulationConfig, run_simulation
 
@@ -76,15 +79,62 @@ def test_first_failure_then_certain_retest_pass_routes_through_adjustment():
     assert len(adjustment_visits) > 0
 
 
-def test_arrivals_stop_at_the_configured_window():
-    config = replace(BASE_CONFIG, arrival_window_minutes=60.0)
-    result = run_simulation(config, seed=11)
+@pytest.mark.parametrize("first_interarrival", [20.0, 100.0])
+def test_empty_system_ends_at_closing(first_interarrival):
+    config = replace(BASE_CONFIG, arrival_window_minutes=20.0)
+    with patch("simulation.model.random.Random.expovariate", return_value=first_interarrival):
+        result = run_simulation(config, seed=7)
 
-    arrival_times = [e.time_minutes for e in result.events if e.event_type == "arrival"]
-    assert arrival_times
-    assert all(t < config.arrival_window_minutes for t in arrival_times)
-    # The run must drain remaining vehicles, so it can finish after the window closes.
-    assert result.metrics["simulation_duration_minutes"] >= max(arrival_times)
+    assert result.events == ()
+    assert result.metrics["vehicles_arrived"] == 0
+    assert result.metrics["simulation_duration_minutes"] == config.arrival_window_minutes
+
+
+def test_admitted_vehicle_finishes_adjustment_and_retest_after_closing():
+    config = replace(
+        BASE_CONFIG,
+        arrival_window_minutes=2.0,
+        registration_triangular=(3.0, 3.0, 3.0),
+        emissions_normal=(2.0, 0.0),
+        brake_suspension_uniform=(1.0, 1.0),
+        first_emissions_failure_probability=1.0,
+        first_brake_suspension_failure_probability=0.0,
+        retest_failure_probability=0.0,
+    )
+    # One arrival at minute 1, an arrival candidate at closing, then 4 minutes of adjustment.
+    with patch("simulation.model.random.Random.expovariate", side_effect=(1.0, 1.0, 4.0)):
+        result = run_simulation(config, seed=7)
+
+    arrivals = [event.time_minutes for event in result.events if event.event_type == "arrival"]
+    assert arrivals == [1.0]
+    assert result.metrics["vehicles_passed_retest"] == 1
+    assert result.events[-1].event_type == "departure"
+    assert result.events[-1].time_minutes == 13.0
+    assert result.metrics["simulation_duration_minutes"] == 13.0
+
+
+def test_time_weighted_metrics_count_idle_time_through_closing():
+    config = replace(
+        BASE_CONFIG,
+        arrival_window_minutes=20.0,
+        registration_clerks=1,
+        registration_triangular=(3.0, 3.0, 3.0),
+        emissions_normal=(2.0, 0.0),
+        brake_suspension_uniform=(1.0, 1.0),
+        first_emissions_failure_probability=0.0,
+        first_brake_suspension_failure_probability=0.0,
+    )
+    # Two admitted vehicles and the next arrival candidate well after closing.
+    with patch("simulation.model.random.Random.expovariate", side_effect=(1.0, 1.0, 100.0)):
+        result = run_simulation(config, seed=7)
+
+    assert [event.time_minutes for event in result.events if event.event_type == "arrival"] == [1, 2]
+    assert [event.time_minutes for event in result.events if event.event_type == "departure"] == [7, 10]
+    metrics = result.metrics
+    assert metrics["simulation_duration_minutes"] == 20
+    assert metrics["avg_queue_length_registration"] == pytest.approx(2 / 20)
+    assert metrics["utilization_registration"] == pytest.approx(6 / 20)
+    assert metrics["avg_number_in_system"] == pytest.approx(14 / 20)
 
 
 def test_single_capacity_station_never_serves_two_vehicles_at_once():

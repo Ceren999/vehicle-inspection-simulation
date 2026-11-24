@@ -92,13 +92,11 @@ To summarize another metric, select `avg_queue_length_emissions`,
 from the replication table. The example uses disjoint seed ranges across
 scenarios and reports intervals for individual scenario means.
 
-The statistics use the metrics reported by the existing model. Its arrival
-process can keep the simulation clock running until a scheduled arrival
-after closing, even when the system is already empty. This can add idle time
-to the denominator of time-weighted queue lengths, utilization, and average
-system occupancy. Confirm the measurement horizon before interpreting those
-I5 metrics. The statistical tests cover the interval calculation separately
-from the model's measurement rules.
+The model measures time-weighted queue lengths, utilization, and average
+system occupancy from opening to the later of closing and the final vehicle
+exit. Previous versions could extend that period to a scheduled arrival
+after closing. Rerun historical analysis that used those time-weighted
+metrics to apply the corrected observation period.
 
 ## Required replications (C3)
 
@@ -161,5 +159,4 @@ coverage under normality and approximate coverage when a normal
 approximation is adequate. Repeated width checks make the stopping count
 data-dependent, so the nominal 95% interval does not guarantee exact 95%
 coverage for this sequential procedure. A zero-variance pilot can also miss
-rare variation. The existing model termination issue described above can
-still affect time-weighted metrics.
+rare variation.
