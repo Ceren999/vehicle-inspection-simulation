@@ -99,3 +99,67 @@ to the denominator of time-weighted queue lengths, utilization, and average
 system occupancy. Confirm the measurement horizon before interpreting those
 I5 metrics. The statistical tests cover the interval calculation separately
 from the model's measurement rules.
+
+## Required replications (C3)
+
+`required_replications(config, metric_name, beta, *, conf=0.95,
+pilot_replications=10, max_replications=1000, base_seed=1000)` estimates the
+number of independent simulation runs needed to reach an absolute confidence
+interval half-width of at most `beta`. Choose `beta` in the units of the
+metric. Different metrics and scenarios can require different run counts.
+Every run must provide a finite observation for the selected metric.
+
+For a sample of size *n* with sample standard deviation *s*, C2 gives a
+half-width *h* = *t* × *s* / √*n*, where *t* is the two-sided critical value
+with *n* − 1 degrees of freedom at the chosen confidence level. Holding
+the pilot variance and critical value fixed gives the planning estimate
+max(*n*, ⌈*n* × (*h* / *beta*)²⌉). The critical value generally decreases
+as sample size increases, but the observed variance can change in either
+direction. C3 runs only the additional replications needed for the estimate,
+up to the limit, then recalculates the interval from all completed runs.
+If necessary, it projects again using the updated interval. A zero-variance
+pilot has an observed half-width of zero and stops at the pilot count.
+
+The result includes the original pilot interval and estimate, the final
+sample count, mean, sample standard deviation, interval bounds and half-width,
+and `precision_target_met`. If the limit is reached without meeting the
+target, the flag is false. The `replication_results` DataFrame retains all
+original C1 metrics and metadata. Its first `pilot_replications` rows are
+the pilot runs, and subsequent rows continue the replication numbers and
+seeds without overlap. The initial estimate can exceed the execution limit.
+
+### Colab example
+
+Run this in a new cell after the notebook's repository and dependency setup
+cells. The half-width of **3 minutes** and the **30-run cap** are illustrative
+settings for a quick demonstration.
+
+```python
+from simulation import SimulationConfig
+from simulation.required_replications import required_replications
+
+config = SimulationConfig()
+for metric in ("avg_delay_emissions", "avg_time_in_system"):
+    result = required_replications(config, metric, beta=3.0, max_replications=30)
+    print(metric)
+    print(result.replication_results.loc[: result.pilot_replications - 1, [
+        "replication", "seed", metric
+    ]].to_string(index=False))
+    print(f"Pilot half-width: {result.pilot_interval.half_width:.3f} min")
+    print(f"Estimated runs: {result.estimated_required_replications}")
+    print(f"Actual runs: {result.actual_replications}")
+    print(f"95% CI: [{result.confidence_interval_lower:.3f}, "
+          f"{result.confidence_interval_upper:.3f}] min")
+    print(f"Final half-width: {result.achieved_half_width:.3f} min")
+    print(f"Target met: {result.precision_target_met}")
+```
+
+The two metric summaries use the same seed range on purpose for this example.
+Within each summary, individual runs use distinct seeds. The t interval
+estimates the mean of independent observations, with exact fixed-sample
+coverage under normality and approximate coverage when a normal
+approximation is adequate. Repeated width checks make the stopping count
+data-dependent, so the nominal 95% interval does not guarantee exact 95%
+coverage for this sequential procedure. A zero-variance pilot can also miss
+rare variation. The existing model termination issue described above can
+still affect time-weighted metrics.
