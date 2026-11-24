@@ -424,3 +424,110 @@ When reloading CSV with Pandas, set `float_precision="round_trip"` and set
 `run_id`, `station` and `event_type` to string dtype. Use
 `keep_default_na=False` with `na_values={"run_id": [""], "station": [""]}`
 to recover missing fields while preserving IDs such as `001` and `NA`.
+
+## Animation controller and renderer handoff (C7)
+
+`simulation.animation_controller` replays one run's C6 event records as
+immutable snapshots. It has no renderer or wall-clock timer. İrem's visual
+frontend can call it from a Matplotlib frame callback and use the snapshot
+to update its artists.
+
+| Operation | Behavior |
+|---|---|
+| `AnimationController(source, *, end_time=None, speed=1.0)` | Accepts a `SimulationResult` or a complete single-run event iterable. Orders and validates records through C6. |
+| `controller.events`, `controller.end_time` | Ordered records and observation horizon in minutes. A result supplies the full run duration. An event iterable defaults to its last timestamp, or zero when empty. |
+| `controller.snapshot()` | Returns the current immutable `AnimationSnapshot`. |
+| `controller.seek(simulation_time)` | Returns state at any time from zero through the horizon. Backward seeks rebuild state from the start. |
+| `controller.advance_to_next_event()` | Applies the next group of events at a distinct timestamp. Returns `None` after the last event. |
+| `controller.reset()` | Reconstructs the time-zero snapshot and retains the playback speed. |
+| `controller.speed` | Positive playback multiplier. At 1×, one playback second represents one simulation minute. |
+| `controller.time_for_frame(frame_index, fps)` | Returns `frame_index / fps × speed` in simulation minutes, clamped to the horizon. Frame indices start at zero. |
+| `controller.playback_seconds_for_time(simulation_time)` | Returns the elapsed playback seconds for a simulation time at the current speed. |
+
+A snapshot at time `t` includes **all** events with timestamps at or before
+`t`. Tied events run in recorded order and are shown as one combined state.
+`event_index` is the number of events already applied. A time-zero snapshot
+includes events logged at zero.
+
+- `snapshot.simulation_time` is the requested time in minutes.
+- `snapshot.vehicles[vehicle_id]` contains `status`, `station`,
+  `pending_retest_station`, `failed_stations` and the derived
+  `is_retesting` flag. Vehicles remain listed after exiting so a renderer
+  can choose how to show outcomes. Use `status` to identify exited vehicles.
+- `snapshot.stations[station]` contains `queued` and `busy` counts for
+  each of the four station types.
+- `vehicles_in_system` counts admitted vehicles that have yet to exit.
+  `completed_count` counts all exits. `rejected_count` is its rejected
+  subset, so the pass count is their difference.
+
+`arrival` sets the vehicle to `arrived`. Queue entry sets `queued` and
+increments the queue. Service start decrements the queue, increments
+busy, and sets `in_service`. Service end decrements busy and sets
+`service_ended`. A first failure sets `adjustment_required` and stores
+the pending test until it passes (`test_passed`) or fails its re-test
+(`retest_failed`). A vehicle queued or in service back at that pending
+station has `is_retesting=True`. A final `departure` or `rejected`
+event sets `departed` or `rejected` and updates exit counts. If several
+of these transitions share a timestamp, the vehicle's snapshot shows
+the last state at that timestamp.
+
+Counts reflect logged station-level service and waiting. Events do not
+contain individual lane or mechanic IDs, coordinates, or motion paths.
+The controller rejects station-scoped events with missing stations because
+it cannot reliably attribute their state. See the C6 section for the
+optional model extension that would support actual server assignments.
+
+### Colab animation preview
+
+Run after the repository and dependency setup cells. The count preview
+uses a short real run and covers time zero, **every distinct event
+timestamp**, and the run horizon. Each frame stays on screen for the same
+interval regardless of the simulated gap. This event-stepped diagnostic
+does not use the playback speed setting. For long runs, HTML size grows
+with the number of distinct event times. Matplotlib warns and drops frames
+if its `animation.embed_limit` is exceeded. Use a short run for this HTML
+preview or adjust that limit explicitly.
+
+```python
+from IPython.display import HTML, display
+from matplotlib import pyplot as plt
+
+from simulation import SimulationConfig, run_simulation
+from simulation.animation_controller import AnimationController
+from simulation.animation_preview import diagnostic_animation
+from simulation.event_logging import chronological_events, validate_events
+
+result = run_simulation(SimulationConfig(arrival_window_minutes=12), seed=42)
+report = validate_events(result.events)
+if report.errors or report.warnings:
+    raise ValueError((report.errors, report.warnings))
+
+events = chronological_events(result.events)
+controller = AnimationController(
+    events, end_time=result.metrics["simulation_duration_minutes"]
+)
+for time in (0, controller.end_time / 2, controller.end_time):
+    state = controller.seek(time)
+    print(state.simulation_time, state.vehicles_in_system, state.completed_count)
+
+preview = diagnostic_animation(controller)
+html = preview.to_jshtml()
+plt.close(plt.gcf())
+display(HTML(html))
+```
+
+İrem can connect the frontend by creating one controller per run and
+replacing the preview's count renderer. A fixed-rate Matplotlib callback
+can use the frame mapping below. Fixed-rate sampling shows the state
+through the frame's target time. Use distinct event timestamps as in the
+diagnostic preview if every logged time must get a frame.
+
+```python
+# Define render_snapshot(state) in the visual frontend to update its artists.
+# Return the modified artists from render_snapshot when using blitting.
+controller = AnimationController(result, speed=2.0)
+
+def update_frame(frame_index):
+    state = controller.seek(controller.time_for_frame(frame_index, fps=12))
+    return render_snapshot(state)
+```
