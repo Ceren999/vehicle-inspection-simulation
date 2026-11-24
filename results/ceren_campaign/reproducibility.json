@@ -1,0 +1,137 @@
+{
+  "model_and_analysis_commit": "9f12e680a3f0056f64bd20ea7832e922299ee001",
+  "scenario_configs": {
+    "baseline": {
+      "interarrival_mean": 4.0,
+      "registration_triangular": [
+        2.0,
+        3.0,
+        5.0
+      ],
+      "emissions_normal": [
+        8.0,
+        1.5
+      ],
+      "brake_suspension_uniform": [
+        6.0,
+        10.0
+      ],
+      "adjustment_mean": 15.0,
+      "registration_clerks": 2,
+      "emissions_lanes": 2,
+      "brake_suspension_lanes": 2,
+      "mechanics": 1,
+      "first_emissions_failure_probability": 0.15,
+      "first_brake_suspension_failure_probability": 0.1,
+      "retest_failure_probability": 0.2,
+      "arrival_window_minutes": 480,
+      "min_service_duration": 0.1
+    },
+    "campaign": {
+      "interarrival_mean": 4.0,
+      "registration_triangular": [
+        2.0,
+        3.0,
+        5.0
+      ],
+      "emissions_normal": [
+        8.0,
+        1.5
+      ],
+      "brake_suspension_uniform": [
+        6.0,
+        10.0
+      ],
+      "adjustment_mean": 15.0,
+      "registration_clerks": 2,
+      "emissions_lanes": 2,
+      "brake_suspension_lanes": 2,
+      "mechanics": 1,
+      "first_emissions_failure_probability": 0.075,
+      "first_brake_suspension_failure_probability": 0.05,
+      "retest_failure_probability": 0.2,
+      "arrival_window_minutes": 480,
+      "min_service_duration": 0.1
+    }
+  },
+  "seed_policy": "Each seed is the scenario/phase root plus its zero-based run offset. Pilot and final ranges are disjoint.",
+  "pilot_seed_ranges_inclusive": {
+    "baseline": [
+      1000,
+      1029
+    ],
+    "campaign": [
+      2000,
+      2029
+    ]
+  },
+  "final_seed_ranges_inclusive": {
+    "baseline": [
+      10000,
+      10276
+    ],
+    "campaign": [
+      20000,
+      20276
+    ]
+  },
+  "pilot_replications_per_scenario": 30,
+  "final_replications_per_scenario": 277,
+  "final_replication_floor": 100,
+  "final_replication_cap": 800,
+  "confidence_level": 0.95,
+  "primary_metric": "avg_time_in_system",
+  "secondary_metrics": [
+    "avg_delay_emissions",
+    "avg_delay_brake_suspension",
+    "avg_delay_adjustment",
+    "avg_queue_length_adjustment",
+    "utilization_adjustment",
+    "rejection_rate",
+    "vehicles_arrived",
+    "vehicles_passed_direct",
+    "vehicles_passed_retest",
+    "vehicles_rejected"
+  ],
+  "exported_metrics": [
+    "simulation_duration_minutes",
+    "vehicles_arrived",
+    "vehicles_passed_direct",
+    "vehicles_passed_retest",
+    "vehicles_rejected",
+    "rejection_rate",
+    "avg_time_in_system",
+    "avg_time_in_system_passed_direct",
+    "avg_time_in_system_passed_retest",
+    "avg_time_in_system_rejected",
+    "avg_number_in_system",
+    "avg_delay_registration",
+    "avg_queue_length_registration",
+    "utilization_registration",
+    "avg_delay_emissions",
+    "avg_queue_length_emissions",
+    "utilization_emissions",
+    "avg_delay_brake_suspension",
+    "avg_queue_length_brake_suspension",
+    "utilization_brake_suspension",
+    "avg_delay_adjustment",
+    "avg_queue_length_adjustment",
+    "utilization_adjustment"
+  ],
+  "mean_target_half_width_minutes": 3.5,
+  "difference_target_half_width_minutes": 5.0,
+  "termination": "Admit before closing and measure through the later of closing and the last exit.",
+  "methods": "C3 pilot Student t projections, fresh fixed-size C4 final runs, C2 Student t mean intervals and C4/C5 Welch\u2013Satterthwaite difference intervals.",
+  "environment": {
+    "python": "3.12.14",
+    "system": "Linux",
+    "machine": "x86_64",
+    "packages": {
+      "simpy": "4.1.2",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "matplotlib": "3.10.8"
+    }
+  }
+}

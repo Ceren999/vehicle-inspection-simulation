@@ -1,0 +1,4 @@
+estimand,pilot_n,pilot_seed_first,pilot_seed_last,pilot_std_minutes,pilot_half_width_minutes,c3_projected_n,final_n_per_scenario,target_half_width_minutes,final_half_width_minutes,target_met
+baseline,30,1000,1029,28.46816184242824,10.630186334185481,277,277,3.5,2.9170713589943453,True
+campaign,30,2000,2029,23.517258288020653,8.781488564472198,189,277,3.5,2.143212125697088,True
+campaign_minus_baseline,,,,,,,277,5.0,3.6125156689832707,True
