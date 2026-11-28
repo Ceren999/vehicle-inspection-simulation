@@ -79,6 +79,31 @@ def test_first_failure_then_certain_retest_pass_routes_through_adjustment():
     assert len(adjustment_visits) > 0
 
 
+def test_first_failure_at_both_different_test_stations_then_passes():
+    # O3: a single vehicle fails its first attempt at emissions, is sent to
+    # adjustment and passes the emissions re-test, then separately fails
+    # its first attempt at brake_suspension too, is sent to adjustment
+    # again, and passes that re-test as well. Confirms the re-test loop is
+    # independent per station, not a one-shot flag shared across stations.
+    config = replace(
+        BASE_CONFIG,
+        first_emissions_failure_probability=1.0,
+        first_brake_suspension_failure_probability=1.0,
+        retest_failure_probability=0.0,
+    )
+    result = run_simulation(config, seed=9)
+
+    assert result.metrics["vehicles_rejected"] == 0
+    assert result.metrics["vehicles_passed_retest"] == result.metrics["vehicles_arrived"]
+
+    for vehicle_id in range(1, int(result.metrics["vehicles_arrived"]) + 1):
+        vehicle_events = [e for e in result.events if e.vehicle_id == vehicle_id]
+        first_failures = {e.station for e in vehicle_events if e.event_type == "test_fail_first"}
+        adjustment_visits = [e for e in vehicle_events if e.station == "adjustment" and e.event_type == "queue_enter"]
+        assert first_failures == {"emissions", "brake_suspension"}
+        assert len(adjustment_visits) == 2
+
+
 @pytest.mark.parametrize("first_interarrival", [20.0, 100.0])
 def test_empty_system_ends_at_closing(first_interarrival):
     config = replace(BASE_CONFIG, arrival_window_minutes=20.0)

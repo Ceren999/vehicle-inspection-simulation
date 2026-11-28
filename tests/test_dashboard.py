@@ -93,3 +93,23 @@ def test_dashboard_clears_the_previous_frame():
         assert text.count("t = ") == 1
     finally:
         plt.close(fig)
+
+
+def test_dashboard_draws_control_buttons_with_plain_ascii_labels():
+    # Every button label must render with matplotlib's default font (no
+    # glyph-fallback warnings), so the buttons never show up as
+    # missing-glyph boxes in any environment, including a fresh Colab
+    # runtime. Plain ASCII sidesteps font support entirely.
+    from simulation.dashboard import _BUTTONS
+
+    controller = AnimationController(_events(), end_time=12.0)
+    layout = build_layout(CONFIG)
+    fig, ax = plt.subplots()
+    try:
+        render_dashboard(ax, controller.seek(1.0), layout)
+        text = _texts(ax)
+        for label in _BUTTONS:
+            assert label in text
+            assert label.isascii()
+    finally:
+        plt.close(fig)
