@@ -14,7 +14,7 @@ reproduction records:
 - [İrem's lane/mechanic experiments](irem-lane-mechanic-experiments.md) — I5/I6
   (emissions-lane and second-mechanic capacity experiments).
 
-Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (205
+Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (207
 passing). Notebook: [`notebooks/project_foundation.ipynb`](../notebooks/project_foundation.ipynb).
 
 ## 1. Problem and model
@@ -61,7 +61,7 @@ notebook's "Event graph" section.
 
 | Check | Evidence |
 |---|---|
-| Full test suite | **205 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
+| Full test suite | **207 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
 | Model-level (I1/I2) | `tests/test_model.py`: determinism under a fixed seed, vehicle-count conservation, forced-probability edge cases (certain pass, certain reject, certain-first-fail-then-pass), FCFS single-capacity ordering, arrival-window admission cutoff with correct drain. |
 | Single-run self-consistency (I4) | `simulation/single_run.py`'s `validate_against_metrics` independently rebuilds every time-weighted average and vehicle-group count from the raw event log and compares it against what the model tracked internally — verified to match **exactly, across five seeds** (`tests/test_single_run.py`). |
 | Event log validity (C6) | `simulation/event_logging.py`'s `validate_events` checks chronology, station-visit order, first-failure→adjustment→same-station-retest routing, and terminal events (departure/rejected). Used as a precondition by the animation controller and in the integration tests. |
@@ -198,16 +198,20 @@ rather than one-factor-at-a-time effects.
 numbered service slots — one marker per *actual* vehicle, not aggregate
 counts, with a distinct color while a vehicle is on its re-test visit — and
 [`simulation/dashboard.py`](../simulation/dashboard.py) (I8) adds the clock,
-pass/reject counts, and per-station occupancy bars alongside it.
+pass/reject counts, per-station occupancy bars, and a drawn row of
+Restart/Play-Pause/Step control buttons alongside it.
 `simulation.visual_preview.vehicle_animation` combines both into one
-Colab-safe HTML animation (`FuncAnimation.to_jshtml()`; no custom widgets
-needed — the HTML player supplies play/pause/scrub). See the notebook's
-"2D visual frontend and dashboard" section for a live example.
+Colab-safe HTML animation (`FuncAnimation.to_jshtml()`). The drawn buttons
+are a visual design, not wired-up controls — the HTML player's own native
+controls (play, pause, scrub) supply the actual interactivity, with no
+custom widgets or JavaScript needed, so the same figure stays meaningful
+both as a live export and as a still screenshot. See the notebook's "2D
+visual frontend and dashboard" section for a live example.
 
 ## 9. Reproducing everything
 
 ```bash
-python -m pytest                                                 # 205 tests
+python -m pytest                                                 # 207 tests
 python -m scripts.run_ceren_campaign <output-dir> --model-commit <commit>      # C4
 python -m scripts.run_irem_experiments <output-dir> --model-commit <commit>    # I5/I6
 ```
