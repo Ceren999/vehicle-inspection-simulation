@@ -5,16 +5,18 @@
 Team members: Ceren and İrem
 
 The SimPy model, C1–C7 analysis workflow, I5/I6 capacity experiments, and
-the I7/I8 2D visual frontend and dashboard are available. The [Ceren
-methodology and results report](docs/ceren-methodology-and-results.md)
-records the final campaign experiment, reproduction commands, verification
-evidence, and pending project work (final CSVs and figures in
-[`results/ceren_campaign/`](results/ceren_campaign/)). The [İrem lane/mechanic
-experiments report](docs/irem-lane-mechanic-experiments.md) records the I5
-and I6 findings (final CSVs and figures in
-[`results/irem_experiments/`](results/irem_experiments/)). The remaining
-work is folding both reports into one joint submission and final
-presentation.
+the I7/I8 2D visual frontend and dashboard are available. Start with the
+**[final report](docs/final-report.md)** for the joint narrative — model,
+verification, and all three experiments (pre-inspection campaign, emissions
+lanes, second mechanic) in one place. It links out to two detailed
+sub-reports with full methodology and reproduction records: [Ceren's
+methodology and results](docs/ceren-methodology-and-results.md) (C1–C8 and
+the campaign experiment; CSVs/figures in
+[`results/ceren_campaign/`](results/ceren_campaign/)) and [İrem's
+lane/mechanic experiments](docs/irem-lane-mechanic-experiments.md) (I5/I6;
+CSVs/figures in [`results/irem_experiments/`](results/irem_experiments/)).
+Remaining work: the joint presentation, and optionally a combined-factor
+scenario (see the final report's synthesis section).
 
 ## Local setup and Codex Cloud
 
