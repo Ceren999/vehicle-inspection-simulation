@@ -4,11 +4,17 @@
 
 Team members: Ceren and İrem
 
-The SimPy model, C1–C7 analysis workflow, and diagnostic animation are available.
-The [Ceren methodology and results report](docs/ceren-methodology-and-results.md)
-records the final campaign experiment, reproduction commands, verification
-evidence, and pending project work. Final CSVs and figures are in
-[`results/ceren_campaign/`](results/ceren_campaign/).
+The SimPy model, C1–C7 analysis workflow, I5/I6 capacity experiments, and
+diagnostic animation are available. The [Ceren methodology and results
+report](docs/ceren-methodology-and-results.md) records the final campaign
+experiment, reproduction commands, verification evidence, and pending
+project work (final CSVs and figures in
+[`results/ceren_campaign/`](results/ceren_campaign/)). The [İrem lane/mechanic
+experiments report](docs/irem-lane-mechanic-experiments.md) records the I5
+and I6 findings (final CSVs and figures in
+[`results/irem_experiments/`](results/irem_experiments/)). The remaining
+work is the visual animation frontend (I7/I8) on top of the existing C7
+backend, and folding both reports into one joint submission.
 
 ## Local setup and Codex Cloud
 
@@ -44,6 +50,7 @@ latest version of the selected branch.
 - `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, FCFS capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
 - `simulation.event_graph.save_event_graph()` renders the Event Graph in Schruben notation. The notebook's "Event graph" section passes an output path in the runtime's generated-output directory and displays the result.
 - `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
+- `simulation.emissions_lane_experiment` (I5) and `simulation.mechanic_experiment` (I6) run the project's two capacity factors through C1 and compare scenarios with C5 — see [Emissions-lane and second-mechanic experiments](#emissions-lane-and-second-mechanic-experiments-i5i6) below.
 
 ## Responsibilities
 
@@ -71,6 +78,11 @@ latest version of the selected branch.
   approximated by a normal distribution.
 
 ### I5 integration example
+
+The full I5 module — `simulation.emissions_lane_experiment` — wraps this same
+pattern in a tested, reusable function with scenario comparisons and plots;
+see [I5/I6 experiments](#emissions-lane-and-second-mechanic-experiments-i5i6)
+below. This minimal snippet shows the underlying C1/C2 calls directly.
 
 Run the example from the repository root or in a Colab cell after installing
 the dependencies. It produces one interval per scenario for the selected metric.
@@ -343,6 +355,48 @@ depend on normality or an adequate approximation for the mean. A difference
 interval containing zero does not establish a clear difference at the stated
 level. Intervals have no multiple-comparison adjustment. Small examples do
 not establish adequate precision for final conclusions.
+
+## Emissions-lane and second-mechanic experiments (I5/I6)
+
+Project 17 lists the number of emissions lanes and adding a second mechanic
+to the adjustment bay as factors to experiment with. `simulation.emissions_lane_experiment`
+and `simulation.mechanic_experiment` run each configuration through C1,
+then compare scenarios with C5's `summarize_scenarios`/`compare_scenarios`
+exactly as the C1–C5 example above does for a hand-labeled batch.
+
+| Function | Scenarios | Baseline | Default metrics |
+|---|---|---|---|
+| `run_lane_experiment(config, n, *, base_seed=1000, conf=0.95, metrics=DEFAULT_METRICS)` | `emissions_lanes` 1, 2, 3 | 2 lanes (project default) | `avg_delay_emissions`, `avg_queue_length_emissions`, `utilization_emissions`, `avg_time_in_system`, `rejection_rate` |
+| `run_mechanic_experiment(config, n, *, base_seed=1000, conf=0.95, metrics=DEFAULT_METRICS)` | `mechanics` 1, 2 | 1 mechanic (project default) | `avg_delay_adjustment`, `avg_queue_length_adjustment`, `utilization_adjustment`, `avg_time_in_system`, `rejection_rate` |
+
+Each returns a `LaneExperimentResult`/`MechanicExperimentResult` with
+`replications`, `summary`, and `comparison` DataFrames — the same schema C4
+and C5 use, so `format_table`, `export_analysis_csv`, and the C5 plot
+functions all work on them directly. `plot_lane_metric`/`plot_mechanic_metric`
+and `plot_lane_difference`/`plot_mechanic_difference` wrap `plot_scenario_means`/
+`plot_scenario_differences` with the scenarios ordered by capacity (not
+alphabetically). Pass `metrics=None` for every model metric instead of the
+capacity-focused default.
+
+Every scenario's seed block is `base_seed + index * n` (index following
+`LANE_COUNTS`/`MECHANIC_COUNTS` order), so samples are independent the same
+way C4's baseline and campaign are. `scripts/run_irem_experiments.py`
+reproduces the project's final numbers with a C3 pilot per scenario (one
+shared final replication count per experiment, projected from a 10-minute
+half-width target on the station's own delay metric) — see
+[`docs/irem-lane-mechanic-experiments.md`](docs/irem-lane-mechanic-experiments.md)
+for the full methodology, results, and interpretation, and
+[`results/irem_experiments/`](results/irem_experiments/) for the CSVs and figures.
+
+At the project's default failure probabilities, lane count and mechanic
+count move station-level delay, queue length, and utilization dramatically
+(a single emissions lane is nearly saturated at ~98% utilization) but do
+**not** move `rejection_rate` in a way attributable to capacity: rejection
+is decided only by the fixed `first_*_failure_probability`/`retest_failure_probability`
+draws, independent of how long a vehicle waited to be tested. Treat any
+`rejection_rate` difference between capacity scenarios as sampling noise
+from independent (non-common) random streams rather than a capacity effect,
+and see the campaign experiment above for what actually moves it.
 
 ## Vehicle event logs and C7 interface (C6)
 
