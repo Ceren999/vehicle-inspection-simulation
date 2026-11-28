@@ -5,16 +5,16 @@
 Team members: Ceren and İrem
 
 The SimPy model, C1–C7 analysis workflow, I5/I6 capacity experiments, and
-diagnostic animation are available. The [Ceren methodology and results
-report](docs/ceren-methodology-and-results.md) records the final campaign
-experiment, reproduction commands, verification evidence, and pending
-project work (final CSVs and figures in
+the I7/I8 2D visual frontend and dashboard are available. The [Ceren
+methodology and results report](docs/ceren-methodology-and-results.md)
+records the final campaign experiment, reproduction commands, verification
+evidence, and pending project work (final CSVs and figures in
 [`results/ceren_campaign/`](results/ceren_campaign/)). The [İrem lane/mechanic
 experiments report](docs/irem-lane-mechanic-experiments.md) records the I5
 and I6 findings (final CSVs and figures in
 [`results/irem_experiments/`](results/irem_experiments/)). The remaining
-work is the visual animation frontend (I7/I8) on top of the existing C7
-backend, and folding both reports into one joint submission.
+work is folding both reports into one joint submission and final
+presentation.
 
 ## Local setup and Codex Cloud
 
@@ -51,6 +51,7 @@ latest version of the selected branch.
 - `simulation.event_graph.save_event_graph()` renders the Event Graph in Schruben notation. The notebook's "Event graph" section passes an output path in the runtime's generated-output directory and displays the result.
 - `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
 - `simulation.emissions_lane_experiment` (I5) and `simulation.mechanic_experiment` (I6) run the project's two capacity factors through C1 and compare scenarios with C5 — see [Emissions-lane and second-mechanic experiments](#emissions-lane-and-second-mechanic-experiments-i5i6) below.
+- `simulation.animation_renderer` (I7) and `simulation.dashboard` (I8) render one `AnimationSnapshot` as a 2D station view and an info panel; `simulation.visual_preview` wires them into a Colab-safe `FuncAnimation` — see [2D visual frontend and dashboard](#2d-visual-frontend-and-dashboard-i7i8) below.
 
 ## Responsibilities
 
@@ -594,3 +595,58 @@ def update_frame(frame_index):
     state = controller.seek(controller.time_for_frame(frame_index, fps=12))
     return render_snapshot(state)
 ```
+
+## 2D visual frontend and dashboard (I7/I8)
+
+`simulation.animation_renderer` and `simulation.dashboard` are İrem's
+`render_snapshot(state)` for the handoff above: a full 2D station view and
+an information panel, both driven by the same C7 `AnimationSnapshot`.
+`simulation.visual_preview.vehicle_animation` wires them into one
+`FuncAnimation` the same way `animation_preview.diagnostic_animation` does,
+so it is a drop-in replacement with a richer picture instead of text counts.
+
+| Function | Behavior |
+|---|---|
+| `animation_renderer.build_layout(config) -> RenderLayout` | Captures each station's capacity (from `config`) once; reuse the same `RenderLayout` across every frame of one run. |
+| `animation_renderer.render_snapshot(ax, snapshot, layout)` | Clears `ax` and redraws all four station zones (dashed box, capacity label, one outlined slot per server) plus one marker per vehicle, placed by its *actual* logged `station`/`status` — not aggregate counts. Queued markers fill a FCFS-ordered strip (vehicle IDs ascending, which is arrival order); past 10 shown, the rest collapse to a "+N more" label. Service markers fill one numbered slot each. A vehicle with `is_retesting=True` is drawn in orange instead of blue, so the re-test loop through adjustment is visibly distinguishable from a first attempt. |
+| `dashboard.render_dashboard(ax, snapshot, layout)` | Clears its own `ax` and redraws the clock, `On site`/`Passed`/`Rejected` counts, and one queue-length + occupancy bar per station (`busy/capacity`, as a percentage). |
+| `visual_preview.vehicle_animation(controller, config, *, interval_ms=200) -> FuncAnimation` | Builds a two-panel figure (station view + dashboard) and returns an animation over the same frame policy as the C7 diagnostic: time zero, every distinct event timestamp, and `end_time`. |
+
+Layout positions mirror `simulation/event_graph.py`'s station placement
+(registration top, emissions upper-middle, brake_suspension lower-middle,
+adjustment off to the side) so the static event graph and this animation
+read as the same mental model of the facility. A vehicle with status
+`service_ended` is never actually observable in a snapshot — the model
+always logs the next event (a routing decision or the next station's
+`queue_enter`) at the identical timestamp — so the renderer does not need
+a case for it.
+
+### Colab visual frontend example
+
+Run after the repository, dependency, and baseline-config setup cells.
+`emissions_lanes=1` makes the station visibly congested for the demo; pass
+the *same* config object to both `run_simulation` and `vehicle_animation`
+so the layout's capacity labels match what actually ran.
+
+```python
+from dataclasses import replace
+
+from IPython.display import HTML
+from matplotlib import pyplot as plt
+
+from simulation.animation_controller import AnimationController
+from simulation.visual_preview import vehicle_animation
+
+visual_config = replace(config, arrival_window_minutes=60, emissions_lanes=1)
+visual_run = run_simulation(visual_config, seed=42)
+controller = AnimationController(visual_run)
+
+animation = vehicle_animation(controller, visual_config, interval_ms=250)
+html = animation.to_jshtml()
+plt.close(plt.gcf())
+display(HTML(html))
+```
+
+For long runs, HTML size grows with the number of distinct event times, the
+same `animation.embed_limit` caveat as the C7 diagnostic applies, and a
+shorter `arrival_window_minutes` keeps the export small for a quick demo.
