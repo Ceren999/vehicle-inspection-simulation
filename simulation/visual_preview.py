@@ -1,0 +1,52 @@
+"""Combined 2D station view + dashboard animation (I7 + I8).
+
+Pairs simulation.animation_renderer (station zones and vehicle markers)
+with simulation.dashboard (clock, queue, and occupancy readouts) in one
+figure, replaying a SimulationResult through Ceren's C7 AnimationController.
+Like Ceren's diagnostic preview, this returns a FuncAnimation meant for
+``to_jshtml()`` — the HTML player supplies play/pause/scrub controls, so no
+custom widgets are needed for a Colab-friendly, static-export-safe preview.
+"""
+
+from __future__ import annotations
+
+from matplotlib import pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+from .animation_controller import AnimationController
+from .animation_renderer import build_layout, render_snapshot
+from .config import SimulationConfig
+from .dashboard import render_dashboard
+
+
+def vehicle_animation(
+    controller: AnimationController,
+    config: SimulationConfig,
+    *,
+    interval_ms: int = 200,
+) -> FuncAnimation:
+    """Build the full visual frontend animation without showing or saving it.
+
+    Frames cover time zero, every distinct event timestamp, and end_time —
+    the same frame policy as Ceren's diagnostic preview, so every logged
+    transition gets its own frame regardless of the gap to the next one.
+    """
+    if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
+        raise ValueError("interval_ms must be a positive integer")
+
+    layout = build_layout(config)
+    times = tuple(dict.fromkeys((0.0, *(event.time_minutes for event in controller.events), controller.end_time)))
+
+    figure, (station_ax, dashboard_ax) = plt.subplots(
+        1, 2, figsize=(11, 5.5), gridspec_kw={"width_ratios": [1.6, 1]}
+    )
+
+    def update(simulation_time):
+        snapshot = controller.seek(simulation_time)
+        render_snapshot(station_ax, snapshot, layout)
+        render_dashboard(dashboard_ax, snapshot, layout)
+        return (station_ax, dashboard_ax)
+
+    return FuncAnimation(
+        figure, update, frames=times, interval=interval_ms, repeat=False, cache_frame_data=False
+    )
