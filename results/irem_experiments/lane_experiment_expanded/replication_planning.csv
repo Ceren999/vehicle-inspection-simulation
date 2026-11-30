@@ -1,0 +1,2 @@
+metric,historical_n,historical_half_width_minutes,target_half_width_minutes,c3_projected_n,max_one_lane_n,additional_n,additional_seed_first,additional_seed_last,final_n,final_half_width_minutes,target_met,archive_sha256
+avg_delay_emissions,68,13.25101492230992,10.0,120,150,52,51300,51351,120,8.932694401788257,True,5c27296fd06984e7e90d12aaec8481d6d533ba1a6fb01f9f6a892d166b39eff7

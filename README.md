@@ -15,8 +15,8 @@ the campaign experiment; CSVs/figures in
 [`results/ceren_campaign/`](results/ceren_campaign/)) and [İrem's
 lane/mechanic experiments](docs/irem-lane-mechanic-experiments.md) (I5/I6;
 CSVs/figures in [`results/irem_experiments/`](results/irem_experiments/)).
-Remaining work: the joint presentation, and optionally a combined-factor
-scenario (see the final report's synthesis section).
+The [provisional assignment checklist](docs/assignment-compliance-checklist.md)
+lists what still needs confirmation against the original assignment.
 
 ## Local setup and Codex Cloud
 
@@ -30,6 +30,28 @@ python -c "from simulation import SimulationConfig, run_simulation; print(Simula
 ```
 
 Run `python -m pytest` from the repository root. Use a feature branch and open a pull request for team review before merging to `main`.
+
+## Reproduce the submitted experiments
+
+Use Python 3.12 with the pinned requirements, complete Git history and fresh
+output directories. The model revisions identify shared model and statistical
+files. The runner revision identifies the helper, runner and scenario modules.
+Both runners validate the relevant files and record source SHA-256 hashes.
+
+```bash
+MPLBACKEND=Agg python -m scripts.run_ceren_campaign /tmp/ceren-campaign-rerun \
+  --model-commit 9f12e680a3f0056f64bd20ea7832e922299ee001 --runner-commit 9454291
+MPLBACKEND=Agg python -m scripts.run_irem_experiments /tmp/irem-experiments-rerun \
+  --model-commit 76f85fc17fcdee99f423c242bbdb9c9680bbcf8e --runner-commit 9454291 \
+  --extend-one-lane-from results/irem_experiments/lane_experiment/replication_results.csv
+```
+
+The I5/I6 command recreates both historical experiments and separately
+extends the archived one-lane sample. The historical one-lane rows and both
+other lane samples are retained in the expanded dataset. See the [verified C4
+record](results/ceren_campaign/verified-reproduction.json) and [verified I5/I6
+record](results/irem_experiments/verified-reproduction.json) for numeric and
+file-hash comparisons.
 
 ## Google Colab
 
@@ -49,9 +71,9 @@ latest version of the selected branch.
 - `SimulationResult.metrics` keys: `vehicles_arrived`, `vehicles_passed_direct`, `vehicles_passed_retest`, `vehicles_rejected`, `rejection_rate`, `avg_time_in_system(_passed_direct|_passed_retest|_rejected)`, `avg_number_in_system`, `simulation_duration_minutes`, and per station (`registration`/`emissions`/`brake_suspension`/`adjustment`): `avg_delay_<station>`, `avg_queue_length_<station>`, `utilization_<station>`.
 - Ceren's replication module can call the model with distinct seeds and pass these run-level metrics to the confidence interval, required replication, and campaign analysis modules.
 - Ceren's event logger / animation controller can replay the `events` tuple directly (it is already in nondecreasing time order) to drive frame state for İrem's Matplotlib visual interface — no additional transformation of station/event names should be needed.
-- `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, FCFS capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
-- `simulation.event_graph.save_event_graph()` renders the Event Graph in Schruben notation. The notebook's "Event graph" section passes an output path in the runtime's generated-output directory and displays the result.
-- `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
+- `tests/test_model.py` covers determinism, vehicle conservation, forced pass/fail routing through the re-test loop, registration FCFS order and capacity enforcement, and the arrival-window/drain behavior. Run with `python -m pytest`.
+- `simulation.event_graph.save_event_graph()` renders a manually specified Event Graph in Schruben notation. Arrival guards reject candidate times at or after closing, and the measurement ends at the later of closing and the final exit. The notebook's "Event graph" section passes an output path in the runtime's generated-output directory and displays the result.
+- `simulation.single_run` rebuilds Q(t)/B(t)/N(t) directly from `SimulationResult.events` and cross-checks them (plus per-group time-in-system and vehicle counts) against `SimulationResult.metrics`. `validate_against_metrics(config, result)` returns an empty dict when the model's internal bookkeeping and its event log agree within the default absolute tolerance of `1e-6` — verified in `tests/test_single_run.py` across five seeds. `plot_overview(result)` draws the full B(t)/Q(t)/N(t) grid for one replication.
 - `simulation.emissions_lane_experiment` (I5) and `simulation.mechanic_experiment` (I6) run the project's two capacity factors through C1 and compare scenarios with C5 — see [Emissions-lane and second-mechanic experiments](#emissions-lane-and-second-mechanic-experiments-i5i6) below.
 - `simulation.animation_renderer` (I7) and `simulation.dashboard` (I8) render one `AnimationSnapshot` as a 2D station view and an info panel; `simulation.visual_preview` wires them into a Colab-safe `FuncAnimation` — see [2D visual frontend and dashboard](#2d-visual-frontend-and-dashboard-i7i8) below.
 
@@ -383,23 +405,17 @@ capacity-focused default.
 
 Every scenario's seed block is `base_seed + index * n` (index following
 `LANE_COUNTS`/`MECHANIC_COUNTS` order), so samples are independent the same
-way C4's baseline and campaign are. `scripts/run_irem_experiments.py`
-reproduces the project's final numbers with a C3 pilot per scenario (one
-shared final replication count per experiment, projected from a 10-minute
-half-width target on the station's own delay metric) — see
-[`docs/irem-lane-mechanic-experiments.md`](docs/irem-lane-mechanic-experiments.md)
-for the full methodology, results, and interpretation, and
-[`results/irem_experiments/`](results/irem_experiments/) for the CSVs and figures.
+way C4's baseline and campaign are. The reproduction command above recreates
+the original equal-sized experiments. Its one-lane extension adds 52
+independent runs to the historical 68, reaching a half-width of 8.93 minutes
+against the team-selected 10-minute target. The 2- and 3-lane scenarios each
+retain 68 runs. The comparison uses Welch intervals for unequal sample sizes.
+See the [I5/I6 report](docs/irem-lane-mechanic-experiments.md) and
+[expanded I5 artifacts](results/irem_experiments/lane_experiment_expanded/).
 
-At the project's default failure probabilities, lane count and mechanic
-count move station-level delay, queue length, and utilization dramatically
-(a single emissions lane is nearly saturated at ~98% utilization) but do
-**not** move `rejection_rate` in a way attributable to capacity: rejection
-is decided only by the fixed `first_*_failure_probability`/`retest_failure_probability`
-draws, independent of how long a vehicle waited to be tested. Treat any
-`rejection_rate` difference between capacity scenarios as sampling noise
-from independent (non-common) random streams rather than a capacity effect,
-and see the campaign experiment above for what actually moves it.
+The capacity scenarios hold failure probabilities fixed. Observed changes in
+rejection rate are exploratory and do not establish that capacity changes
+test outcomes. The campaign varies the first-attempt failure probabilities.
 
 ## Vehicle event logs and C7 interface (C6)
 

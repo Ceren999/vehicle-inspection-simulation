@@ -14,7 +14,7 @@ reproduction records:
 - [İrem's lane/mechanic experiments](irem-lane-mechanic-experiments.md) — I5/I6
   (emissions-lane and second-mechanic capacity experiments).
 
-Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (207
+Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (212
 passing). Notebook: [`notebooks/project_foundation.ipynb`](../notebooks/project_foundation.ipynb).
 
 ## 1. Problem and model
@@ -47,25 +47,26 @@ lengths, utilization, average occupancy) integrates over this same `T`.
 
 ### Event graph (I3)
 
-[`simulation/event_graph.py`](../simulation/event_graph.py) renders the
-model's event graph directly from its own routing logic (Schruben notation:
-solid = unconditional scheduling edge, dashed = conditional, labeled with
-delay and condition). Every node is a real event — no station "boxes" —
-and the re-test feedback loop (adjustment back to whichever station failed)
-is drawn as an explicit routed path so it can't be misread as crossing to
-the wrong station. Generate it with
-`simulation.event_graph.save_event_graph()`, or see it rendered in the
-notebook's "Event graph" section.
+[`simulation/event_graph.py`](../simulation/event_graph.py) draws the
+manually specified [Event Graph](../event_graph.png) in Schruben notation.
+Solid arrows schedule unconditionally. Dashed arrows state their conditions
+and nonzero delays. A service start takes the first vehicle in the FCFS
+queue. Both initial and subsequent arrivals are scheduled only if their
+candidate time is strictly before closing. The close-arrivals event leaves
+the inspection and re-test paths active for admitted vehicles. The
+observation period ends at the later of closing and the last exit. The
+legend distinguishes the emissions and brake first-pass probabilities and
+states the 0.20 re-test failure probability.
 
 ## 2. Verification and validation
 
 | Check | Evidence |
 |---|---|
-| Full test suite | **207 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
-| Model-level (I1/I2) | `tests/test_model.py`: determinism under a fixed seed, vehicle-count conservation, forced-probability edge cases (certain pass, certain reject, certain-first-fail-then-pass), FCFS single-capacity ordering, arrival-window admission cutoff with correct drain. |
-| Single-run self-consistency (I4) | `simulation/single_run.py`'s `validate_against_metrics` independently rebuilds every time-weighted average and vehicle-group count from the raw event log and compares it against what the model tracked internally — verified to match **exactly, across five seeds** (`tests/test_single_run.py`). |
+| Full test suite | **212 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
+| Model-level (I1/I2) | `tests/test_model.py`: determinism under a fixed seed, vehicle-count conservation, forced-probability edge cases (certain pass, certain reject, certain-first-fail-then-pass), registration FCFS ordering and single-capacity nonoverlap, arrival-window admission cutoff with correct drain. |
+| Single-run self-consistency (I4) | `simulation/single_run.py`'s `validate_against_metrics` independently rebuilds every time-weighted average and vehicle-group count from the raw event log and compares it against what the model tracked internally — verified within the default absolute tolerance of **1e-6 across five seeds** (`tests/test_single_run.py`). |
 | Event log validity (C6) | `simulation/event_logging.py`'s `validate_events` checks chronology, station-visit order, first-failure→adjustment→same-station-retest routing, and terminal events (departure/rejected). Used as a precondition by the animation controller and in the integration tests. |
-| Cross-module integration | [`tests/test_project_integration.py`](../tests/test_project_integration.py): a seeded single run matches its own replication row; C3 pilot/final intervals cross-check against C2/C4/C5 Welch fields; CSV exports round-trip exactly; event/animation playback matches reconstructed queue and busy counts at every seek. |
+| Cross-module integration | [`tests/test_project_integration.py`](../tests/test_project_integration.py): a seeded single run matches its own replication row; C3 pilot/final intervals cross-check against C2/C4/C5 Welch fields; CSV exports round-trip exactly; event/animation playback matches reconstructed queue and busy counts at the times queried by the integration test. |
 | Capacity-experiment correctness (I5/I6) | `tests/test_emissions_lane_experiment.py` and `tests/test_mechanic_experiment.py`: only the intended config field changes per scenario, seed blocks are disjoint, the correct baseline is used, and — with a congested configuration — more capacity measurably lowers delay and utilization in the expected direction. |
 | Visual frontend (I7/I8) | `tests/test_animation_renderer.py` and `tests/test_dashboard.py`: station capacities match `SimulationConfig`, vehicles render at their actual logged station/status, a re-testing vehicle is visually distinguished, queue overflow collapses to a count instead of unbounded markers, and every frame fully replaces the previous one (no stale artists). |
 
@@ -97,11 +98,12 @@ Every experiment below reuses these same five tools — the campaign (C4),
 the lane experiment (I5), and the mechanic experiment (I6) only differ in
 *which* `SimulationConfig` field defines their scenarios.
 
-All three experiments share the same caveats: fixed-size, non-sequential
-95% intervals with no multiple-comparison adjustment; an interval
-containing zero does not establish a clear effect at that level; and
-precision for a *difference* also depends on variance in the other
-scenario, not just the one being planned against.
+All intervals are pointwise at 95%, without multiple-comparison
+adjustment. An interval containing zero leaves the difference inconclusive
+at that level. Precision for a difference depends on both scenarios.
+The historical designs fixed their final sample sizes after separate
+pilots. The expanded one-lane estimate has the adaptive-sampling
+qualification in §10.
 
 ## 4. Experiment 1 — Pre-inspection campaign (C4)
 
@@ -118,43 +120,39 @@ met). Full methodology and all 11 reported metrics:
 | Rejection rate (%) | 4.82 | 2.47 | −2.35 pp [−2.64, −2.07] |
 | Adjustment utilization (%) | 68.64 | 37.90 | −30.75 pp [−32.99, −28.50] |
 
-**Finding:** halving first-attempt failure rates cuts mean time in system by
-~21 minutes (27%) and rejection rate by roughly half — the only one of the
-three experiments that moves rejection, because it is the only one that
-changes a failure probability rather than a capacity.
+**Finding:** under the specified model assumptions, lower first-attempt
+failure probabilities correspond to about 21 minutes less mean time in
+the system and a 2.35 percentage-point reduction in rejection rate. The
+campaign comparison changes failure probabilities, and neither capacity
+comparison does.
 
 ## 5. Experiment 2 — Emissions lanes (I5)
 
-**Factor:** `emissions_lanes` ∈ {1, 2, 3} (baseline 2). 68 replications per
-scenario (C3-planned for a 10-minute target; met at 2 and 3 lanes, narrowly
-missed at 1 lane — see caveat below). Full table and all 5 reported metrics
-in [İrem's report](irem-lane-mechanic-experiments.md), §"I5 — emissions lanes".
+**Factor:** `emissions_lanes` ∈ {1, 2, 3} (baseline 2). The one-lane
+sample was extended from 68 to 120 runs with 52 disjoint seeds after C3
+variance planning. The two- and three-lane samples remain at 68. The
+respective emissions-delay half-widths are 8.93, 5.15 and 0.42 minutes,
+within the team-selected 10-minute target. The [I5/I6 report](irem-lane-mechanic-experiments.md)
+documents the extension and the unequal-sample Welch comparisons.
 
 | Metric | 1 lane | 2 lanes (baseline) | 3 lanes |
 |---|---:|---:|---:|
-| Emissions utilization (%) | **98.29** | 87.12 | 62.14 |
+| Emissions delay (min) | 269.32 | 34.73 | 2.76 |
+| Emissions utilization (%) | 98.26 | 87.12 | 62.14 |
 | Emissions queue (vehicles) | 33.08 | 7.76 | 0.65 |
-| Avg. time in system (min) | 338.07 | 75.96 | 61.38 |
-| Rejection rate (%) | 4.80 | 4.89 | 4.66 |
+| Avg. time in system (min) | 337.34 | 75.96 | 61.38 |
+| Rejection rate (%) | 4.88 | 4.89 | 4.66 |
 
-**Finding:** at the project's default failure rates, a single emissions
-lane is essentially saturated (98.3% utilization, a 33-vehicle queue, a
-4.5-hour mean visit wait) and overall time in system balloons to nearly
-5.6 hours. Going from 2 to 3 lanes still helps (time in system −14.6 min,
-[−22.80, −6.37]) but with diminishing returns. Rejection rate does not
-move with lane count — every difference interval contains zero, as
-expected, since rejection is decided only by the fixed failure
-probabilities, independent of queueing delay.
-
-*Caveat:* the 1-lane scenario's own interval (half-width 13.25 min) misses
-its 10-minute planning target because of this scenario's high run-to-run
-variance; read its point estimate alongside the wide interval, not the
-half-width alone.
+**Finding:** at one lane the station remains nearly saturated. The
+expanded sample puts overall time in the system at about 5.6 hours.
+Moving from two to three lanes reduces time in the system by 14.58 minutes
+(95% Welch interval [−22.80, −6.37]). Both rejection-rate difference
+intervals include zero. See the [expanded CSVs and plots](../results/irem_experiments/lane_experiment_expanded/).
 
 ## 6. Experiment 3 — Second mechanic (I6)
 
 **Factor:** `mechanics` ∈ {1, 2} (baseline 1). 60 replications per scenario
-(C3-planned for a 10-minute target; met in both scenarios). Full table in
+(C3-planned for a 10-minute target; met in both scenarios, with achieved half-widths of 9.59 and 0.54 minutes). Full table in
 [İrem's report](irem-lane-mechanic-experiments.md), §"I6 — adjustment-bay mechanics".
 
 | Metric | 1 mechanic (baseline) | 2 mechanics | Difference (95% CI) |
@@ -168,17 +166,17 @@ decisively (−95% delay, utilization 69%→36%), but its effect on overall
 time in system is statistically inconclusive at this sample size (interval
 contains zero) — only a minority of vehicles ever visit adjustment at the
 default failure rates, so it is not the system's primary bottleneck there.
-A ~1-point rejection-rate drop also appears, but — for the same reason as
-I5's null result — a rejection decision never depends on adjustment
-capacity; given independent (non-common) random streams across scenarios,
-this reads as one of the roughly 1-in-20 spurious "significant" results
-expected across these five metrics at 95% confidence, not a real effect.
+The exploratory rejection-rate difference was −1.02 percentage points
+(95% Welch interval [−1.64, −0.40]). The comparisons are unadjusted for
+multiplicity, and the two scenarios hold all failure probabilities
+constant. The nonzero sample contrast does not establish a causal effect
+of mechanic capacity on test outcomes.
 
 ## 7. Cross-experiment synthesis
 
 | If the goal is… | …the experiment that addresses it is | Because |
 |---|---|---|
-| Reducing **rejection rate** | The pre-inspection campaign (§4) | It is the only factor tried that changes a failure probability; capacity changes (§5, §6) cannot move a decision that depends only on fixed Bernoulli draws. |
+| Reducing **rejection rate** | The pre-inspection campaign (§4) | It is the only tested factor that changes failure probabilities. Capacity contrasts for rejection are exploratory. |
 | Reducing **emissions queueing/delay** specifically | More emissions lanes (§5) | Direct capacity relief at the station that is the model's primary bottleneck under baseline inputs. |
 | Reducing **adjustment queueing/delay** specifically | A second mechanic (§6) | Direct capacity relief there, though with limited system-wide payoff since adjustment isn't the dominant bottleneck at baseline. |
 | Reducing **overall time in system** | Either the campaign or more emissions lanes | Both show a clear (non-zero-crossing), large effect; the second mechanic's system-wide effect is not distinguishable from noise at this sample size. |
@@ -208,33 +206,41 @@ custom widgets or JavaScript needed, so the same figure stays meaningful
 both as a live export and as a still screenshot. See the notebook's "2D
 visual frontend and dashboard" section for a live example.
 
-## 9. Reproducing everything
+## 9. Reproducing the experiments
+
+From a complete Git checkout with the pinned requirements installed, run
+the following commands with fresh output paths.
 
 ```bash
-python -m pytest                                                 # 207 tests
-python -m scripts.run_ceren_campaign <output-dir> --model-commit <commit>      # C4
-python -m scripts.run_irem_experiments <output-dir> --model-commit <commit>    # I5/I6
+python -m pytest
+MPLBACKEND=Agg python -m scripts.run_ceren_campaign /tmp/ceren-campaign-rerun \
+  --model-commit 9f12e680a3f0056f64bd20ea7832e922299ee001 --runner-commit 9454291
+MPLBACKEND=Agg python -m scripts.run_irem_experiments /tmp/irem-experiments-rerun \
+  --model-commit 76f85fc17fcdee99f423c242bbdb9c9680bbcf8e --runner-commit 9454291 \
+  --extend-one-lane-from results/irem_experiments/lane_experiment/replication_results.csv
 ```
 
-Each script checks out a new output directory and verifies the working
-tree matches the named commit before running, so results are tied to a
-specific, inspectable revision. Final CSVs and figures already committed:
-[`results/ceren_campaign/`](../results/ceren_campaign/) and
-[`results/irem_experiments/`](../results/irem_experiments/).
+The scripts validate shared model and statistical files against the
+historical source commits and validate runner and scenario files against
+a separate commit. The [C4 verification record](../results/ceren_campaign/verified-reproduction.json)
+and [I5/I6 verification record](../results/irem_experiments/verified-reproduction.json)
+record the checked files, hashes, seed ranges and environments. The C4
+tables and PNGs reproduced byte for byte. Historical I5 and I6 tables
+reproduced to within `6e-14` in absolute numeric difference. Their platform
+and package versions differ from the original rendering environment.
 
 ## 10. Limitations and remaining work
 
-- All three experiments change exactly one factor at a time from the same
-  baseline; no combined-factor scenario has been run.
-- Intervals are per-metric, fixed-size, and unadjusted for multiple
-  comparisons; several near-zero "significant" differences in §6 are
-  flagged above as likely sampling artifacts given the model's known
-  mechanics, not taken at face value.
-- Every input (arrival/service distributions, failure probabilities,
-  capacities) is the project's stated assumption, not fitted to or
-  validated against a real inspection station — reviewing them against
-  reference data, where available, remains open.
-- Remaining team work: fold this report and the presentation into the
-  final submission; optionally run a combined-factor scenario (§7) if the
-  team wants one recommended configuration rather than separate one-factor
-  effects.
+- Each experiment changes one factor from baseline. Results describe this
+  simulation and its input assumptions. Sufficient observation and cost
+  data would be needed for empirical validation and economic claims.
+- Intervals are pointwise and unadjusted for multiple comparisons. The
+  one-lane extension followed a single variance-based sample-size decision.
+  Its nominal intervals do not guarantee exact adaptive coverage.
+- A clean Jupyter run checked non-frontend notebook cells and rendered
+  the Event Graph, CSVs and C7 diagnostic HTML. Live Colab was unavailable
+  in the verification environment. Visual playback and frontend acceptance
+  remain in a separate workstream.
+- The [provisional submission checklist](assignment-compliance-checklist.md)
+  identifies the missing authoritative assignment and task distribution.
+  Final submission requirements and presentation format remain unverified.
