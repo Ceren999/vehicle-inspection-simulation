@@ -14,7 +14,7 @@ reproduction records:
 - [İrem's lane/mechanic experiments](irem-lane-mechanic-experiments.md) — I5/I6
   (emissions-lane and second-mechanic capacity experiments).
 
-Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (212
+Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (219
 passing). Notebook: [`notebooks/project_foundation.ipynb`](../notebooks/project_foundation.ipynb).
 
 ## 1. Problem and model
@@ -62,7 +62,7 @@ states the 0.20 re-test failure probability.
 
 | Check | Evidence |
 |---|---|
-| Full test suite | **212 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
+| Full test suite | **219 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
 | Model-level (I1/I2) | `tests/test_model.py`: determinism under a fixed seed, vehicle-count conservation, forced-probability edge cases (certain pass, certain reject, certain-first-fail-then-pass), registration FCFS ordering and single-capacity nonoverlap, arrival-window admission cutoff with correct drain. |
 | Single-run self-consistency (I4) | `simulation/single_run.py`'s `validate_against_metrics` independently rebuilds every time-weighted average and vehicle-group count from the raw event log and compares it against what the model tracked internally — verified within the default absolute tolerance of **1e-6 across five seeds** (`tests/test_single_run.py`). |
 | Event log validity (C6) | `simulation/event_logging.py`'s `validate_events` checks chronology, station-visit order, first-failure→adjustment→same-station-retest routing, and terminal events (departure/rejected). Used as a precondition by the animation controller and in the integration tests. |
@@ -104,6 +104,49 @@ at that level. Precision for a difference depends on both scenarios.
 The historical designs fixed their final sample sizes after separate
 pilots. The expanded one-lane estimate has the adaptive-sampling
 qualification in §10.
+
+### Baseline queue confidence intervals and required replications
+
+The default 480-minute baseline admits arrivals before closing and measures
+through the later of closing and the last exit. The team selected a common
+absolute half-width target of **3.5 minutes** for the **95% Student t**
+intervals. This margin is close to the four-minute mean interarrival
+time and is applied consistently across stations. The cap was 800 runs.
+Waiting is averaged per station visit within each run, then summarized
+across independent runs.
+
+| Queue | Pilot n | Pilot required n | Final n | Mean (min) | 95% CI lower | 95% CI upper | Half-width (min) | β (min) | Target met |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Registration | 30 | 30 | 198 | 0.369 | 0.346 | 0.392 | 0.023 | 3.5 | Yes |
+| Emissions | 30 | 171 | 198 | 37.591 | 34.867 | 40.316 | 2.724 | 3.5 | Yes |
+| Brake/suspension | 30 | 30 | 198 | 3.826 | 3.450 | 4.203 | 0.376 | 3.5 | Yes |
+| Adjustment bay | 30 | 100 | 198 | 26.395 | 22.980 | 29.810 | 3.415 | 3.5 | Yes |
+
+The four metrics share one 30-run pilot (seeds 70000–70029). C3 estimates
+`max(n, ceil(n × (h / β)²))` from sample size `n` and t half-width `h`.
+The largest pilot projection first took the shared sample to 171 runs.
+Adjustment still exceeded the target, so an additional batch took it to
+198. Final seeds were 70000–70197, including the original pilot once.
+All four observed half-widths met the target. C2 requires at least two
+finite observations for this analysis, and a constant sample has zero
+observed half-width. The model's zero-delay convention when a station
+has no visits is retained. These are per-queue nominal intervals.
+Adaptive stopping does not guarantee exact coverage, and the four
+intervals have no simultaneous-coverage adjustment.
+
+From the repository root with pinned dependencies installed, choose a
+fresh output directory.
+
+```bash
+MPLBACKEND=Agg python -m scripts.run_baseline_queue_precision /tmp/project17-queue-rerun \
+  --model-commit b6d4fd0 --runner-commit 77258e3 \
+  --beta 3.5 --pilot-n 30 --max-n 800 --base-seed 70000
+```
+
+The [saved results](../results/baseline_queue_precision/) include the
+raw replications, pilot plan, interval CSV, figure and exact configuration
+and seed record. The [notebook](../notebooks/project_foundation.ipynb)
+displays the same values and the full checked-out SimPy source.
 
 ## 4. Experiment 1 — Pre-inspection campaign (C4)
 
@@ -237,10 +280,11 @@ and package versions differ from the original rendering environment.
 - Intervals are pointwise and unadjusted for multiple comparisons. The
   one-lane extension followed a single variance-based sample-size decision.
   Its nominal intervals do not guarantee exact adaptive coverage.
-- A clean Jupyter run checked non-frontend notebook cells and rendered
-  the Event Graph, CSVs and C7 diagnostic HTML. Live Colab was unavailable
+- A clean Jupyter run executed 12 non-frontend notebook code cells.
+  It rendered the Event Graph, both SimPy source files, the saved queue
+  table and figure, and the C7 diagnostic HTML. Live Colab was unavailable
   in the verification environment. Visual playback and frontend acceptance
   remain in a separate workstream.
 - The [provisional submission checklist](assignment-compliance-checklist.md)
-  identifies the missing authoritative assignment and task distribution.
-  Final submission requirements and presentation format remain unverified.
+  records the two quoted requirements verified here. Other instructor
+  requirements and the submission format remain unverified.
