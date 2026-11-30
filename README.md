@@ -69,8 +69,10 @@ latest version of the selected branch.
 The default 480-minute baseline admits arrivals before closing and measures
 through the later of closing and the last exit. The team selected a common
 absolute half-width target of **3.5 minutes** for the **95% Student t**
-intervals. The cap was 800 replications. Waiting is averaged per station
-visit within each run, then summarized across independent runs.
+intervals. This margin is close to the four-minute mean interarrival
+time and is applied consistently across stations. The cap was 800 runs.
+Waiting is averaged per station visit within each run, then summarized
+across independent runs.
 
 | Queue | Pilot n | Pilot required n | Final n | Mean (min) | 95% CI lower | 95% CI upper | Half-width (min) | β (min) | Target met |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|

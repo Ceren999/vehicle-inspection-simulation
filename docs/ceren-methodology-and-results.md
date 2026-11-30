@@ -84,8 +84,10 @@ coverage. A constant pilot can also miss rare outcomes.
 The default 480-minute baseline admits arrivals before closing and measures
 through the later of closing and the last exit. The team selected a common
 absolute half-width target of **3.5 minutes** for the **95% Student t**
-intervals. The cap was 800 replications. Waiting is averaged per station
-visit within each run, then summarized across independent runs.
+intervals. This margin is close to the four-minute mean interarrival
+time and is applied consistently across stations. The cap was 800 runs.
+Waiting is averaged per station visit within each run, then summarized
+across independent runs.
 
 | Queue | Pilot n | Pilot required n | Final n | Mean (min) | 95% CI lower | 95% CI upper | Half-width (min) | β (min) | Target met |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -312,18 +314,19 @@ C1–C7 analyses, event CSV, and Matplotlib HTML. Its output directory is
 created outside the checkout, so the graph and exports leave tracked
 repository files untouched.
 
-A fresh Python 3.12.14 Jupyter kernel in Codex Cloud installed the
-pinned dependencies in the setup cell and executed all nine code cells
-from the GitHub checkout at `9f12e68`. Verification checked the import
-path, three analysis CSVs, the 86-row vehicle-event CSV and all 27
-embedded HTML animation frames. The notebook's small examples remain
-illustrative. The campaign results above come from the separately
-documented fixed-size experiment.
+A fresh Python 3.12.14 Jupyter kernel installed the pinned requirements
+and executed the 12 in-scope code cells using a local clone of the
+submission branch. The syntax-highlighted outputs matched the full checked-out
+`config.py` and `model.py` source. The rendered queue table matched the saved
+CSV to the displayed precision. The Event Graph, queue figure, four sample
+CSV exports and 27-frame C7 diagnostic HTML also rendered or were written
+successfully. The existing final 2D animation cell was excluded from
+execution. The queue study was reproduced separately, and all five saved
+artifacts matched byte for byte.
 
-This was headless Jupyter verification. Access to the Google Colab URL
-was blocked by HTTP 403 in the available environment, so live Colab
-execution, hosted-runtime behavior and browser playback were not tested.
-The README provides manual verification steps.
+The hosted Colab URL returned HTTP 403 through the environment proxy.
+Hosted execution and browser playback remain unverified. The README
+provides the steps for checking them in Colab.
 
 ## Remaining project delivery
 

@@ -110,8 +110,10 @@ qualification in §10.
 The default 480-minute baseline admits arrivals before closing and measures
 through the later of closing and the last exit. The team selected a common
 absolute half-width target of **3.5 minutes** for the **95% Student t**
-intervals. The cap was 800 replications. Waiting is averaged per station
-visit within each run, then summarized across independent runs.
+intervals. This margin is close to the four-minute mean interarrival
+time and is applied consistently across stations. The cap was 800 runs.
+Waiting is averaged per station visit within each run, then summarized
+across independent runs.
 
 | Queue | Pilot n | Pilot required n | Final n | Mean (min) | 95% CI lower | 95% CI upper | Half-width (min) | β (min) | Target met |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -278,8 +280,9 @@ and package versions differ from the original rendering environment.
 - Intervals are pointwise and unadjusted for multiple comparisons. The
   one-lane extension followed a single variance-based sample-size decision.
   Its nominal intervals do not guarantee exact adaptive coverage.
-- A clean Jupyter run checked non-frontend notebook cells and rendered
-  the Event Graph, CSVs and C7 diagnostic HTML. Live Colab was unavailable
+- A clean Jupyter run executed 12 non-frontend notebook code cells.
+  It rendered the Event Graph, both SimPy source files, the saved queue
+  table and figure, and the C7 diagnostic HTML. Live Colab was unavailable
   in the verification environment. Visual playback and frontend acceptance
   remain in a separate workstream.
 - The [provisional submission checklist](assignment-compliance-checklist.md)
