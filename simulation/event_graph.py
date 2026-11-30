@@ -33,6 +33,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, FancyArrowPatch
 
+from .config import SimulationConfig
+
 _SOLID = {"arrowstyle": "-|>", "linestyle": "-", "color": "black", "linewidth": 1.4, "mutation_scale": 18}
 _DASHED = {"arrowstyle": "-|>", "linestyle": "--", "color": "#2b2b2b", "linewidth": 1.3, "mutation_scale": 18}
 
@@ -200,7 +202,7 @@ def _draw_network(ax):
 
     run = (-8.4, 16.0)
     arrival = (-3.0, 16.0)
-    stop = (-8.4, 13.0)
+    close = (-8.4, 12.6)
     # REJECT sits in its own zone, clear above the emissions/adjustment/
     # brake_suspension corridor, so its two incoming edges (fired only from
     # END, once a test result is known) fan out from END_EMI/END_BRK without
@@ -232,15 +234,16 @@ def _draw_network(ax):
     )
 
     run_p = _event_node(ax, run, "RUN", "N=0, Q=B=0\narrivals_open=T", radius=0.72, state_pos="left", name_fontsize=9.0)
-    stop_p = _event_node(ax, stop, "STOP", "arrivals_open=F", radius=0.68, state_pos="left", name_fontsize=9.0)
+    close_p = _event_node(ax, close, "CLOSE\nARRIVALS", "arrivals_open=F", radius=0.88, state_pos="below", name_fontsize=7.4)
     arrival_p = _event_node(ax, arrival, "ARRIVAL", "N += 1", radius=0.82, state_pos="below", name_fontsize=7.6)
     reject_p = _event_node(ax, reject, "REJECT", "N -= 1", radius=0.68, state_pos="right", name_fontsize=8.6)
     depart_p = _event_node(ax, depart, "DEPART", "N -= 1", radius=0.68, state_pos="right", name_fontsize=8.6)
 
     # External arrival generator.
-    _edge(ax, run, arrival, conditional=False, label="Exp(interarrival)", patch_a=run_p, patch_b=arrival_p)
-    _edge(ax, run, stop, conditional=False, label="T_close", patch_a=run_p, patch_b=stop_p)
-    _self_loop(ax, arrival, "Exp(interarrival)\n[arrivals_open]", arrival_p, side="above", voffset=0.6)
+    arrival_schedule = "Exp(mean 4 min)\n" "[t_candidate < T_close]"
+    _edge(ax, run, arrival, conditional=True, label=arrival_schedule, patch_a=run_p, patch_b=arrival_p)
+    _edge(ax, run, close, conditional=False, label="T_close", patch_a=run_p, patch_b=close_p)
+    _self_loop(ax, arrival, arrival_schedule, arrival_p, side="above", voffset=0.6)
     _edge(ax, arrival, nodes["arrive_registration"], conditional=False, label="0", patch_a=arrival_p, patch_b=patches["arrive_registration"])
 
     # Main flow: registration -> emissions -> brake_suspension, straight down
@@ -349,7 +352,7 @@ def _draw_network(ax):
 
 
 def build_event_graph_figure() -> plt.Figure:
-    """Build the event graph figure matching ``run_simulation`` exactly."""
+    """Render the manually specified scheduling graph for the baseline model."""
     fig, ax = plt.subplots(figsize=(26, 17))
     _draw_network(ax)
 
@@ -358,20 +361,23 @@ def build_event_graph_figure() -> plt.Figure:
         fontsize=15,
         fontweight="bold",
     )
+    baseline = SimulationConfig()
     legend_text = (
-        "REG = registration, EMI = emissions, BRK = brake_suspension, ADJ = adjustment. State variables: N "
-        "(vehicles in system); Q, B, c per station (queue length, busy servers, capacity); arrivals_open (bool).  "
-        "Per-vehicle attributes: attempt count at each test station (1 = first try, 2 = re-test); "
-        "failed_station(v) — which test station the adjustment visit belongs to, set when [1st fail] fires and "
-        "read back by the [from emissions]/[from brake/susp.] edges.\n"
-        "Solid arrow = unconditional scheduling edge, labeled with its time delay. Dashed arrow = conditional "
-        "scheduling edge, labeled [condition] and delay (0 unless noted). p1, p2 = first-attempt failure "
-        "probabilities (emissions, brake/suspension); p_retest = re-test failure probability (same for both "
-        "stations). [pass] fires with probability (1 - p1) on the first attempt or (1 - p_retest) on the "
-        "re-test — same edge, attempt-dependent probability."
+        "REG = registration, EMI = emissions, BRK = brake/suspension, ADJ = adjustment. "
+        "N = vehicles on site, Q = queue length, B = busy servers, c = capacity. "
+        "START takes the first vehicle in the FCFS queue. Service denotes the sampled station duration.\n"
+        "Solid arrows are unconditional delays. Dashed arrows are conditional delays (zero unless labeled). "
+        "Each test tracks attempts per vehicle. The first failure stores failed_station(v) so ADJ returns the vehicle only to that test.\n"
+        f"Baseline failure probabilities: p1 = {baseline.first_emissions_failure_probability:.2f} (EMI), "
+        f"p2 = {baseline.first_brake_suspension_failure_probability:.2f} (BRK), "
+        f"p_retest = {baseline.retest_failure_probability:.2f} (either test). "
+        "First-pass probabilities are 1 - p1 (EMI) and 1 - p2 (BRK). A re-test passes with 1 - p_retest.\n"
+        "t_candidate is the current time plus the sampled interarrival. Candidates at or after T_close are not scheduled. "
+        "CLOSE ARRIVALS leaves service and routing active for admitted vehicles. "
+        "Measurement ends at max(T_close, T_last_exit), or T_close if no vehicle is admitted."
     )
-    fig.text(0.5, 0.012, legend_text, ha="center", va="bottom", fontsize=8.8, wrap=True)
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.92, bottom=0.14)
+    fig.text(0.5, 0.028, legend_text, ha="center", va="bottom", fontsize=9, linespacing=1.5)
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.94, bottom=0.16)
     return fig
 
 

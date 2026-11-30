@@ -189,3 +189,14 @@ def test_utilization_and_queue_metrics_are_in_range():
         assert 0.0 <= utilization <= 1.0
         assert result.metrics[f"avg_queue_length_{station}"] >= 0.0
         assert result.metrics[f"avg_delay_{station}"] >= 0.0
+
+
+def test_registration_starts_service_in_fcfs_order():
+    config = replace(BASE_CONFIG, registration_clerks=1, interarrival_mean=1.0, arrival_window_minutes=30.0)
+    result = run_simulation(config, seed=13)
+    registration = [event for event in result.events if event.station == "registration"]
+    queued = [event.vehicle_id for event in registration if event.event_type == "queue_enter"]
+    started = [event.vehicle_id for event in registration if event.event_type == "service_start"]
+    assert len(queued) > 2
+    assert result.metrics["avg_delay_registration"] > 0
+    assert started == queued

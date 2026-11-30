@@ -6,10 +6,11 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 import platform
-import subprocess
 
 from matplotlib import pyplot as plt
 import pandas as pd
+
+from .experiment_provenance import verify_provenance
 
 from simulation import SimulationConfig
 from simulation.analysis import (
@@ -40,9 +41,10 @@ PILOT_ROOTS = {"baseline": 1000, "campaign": 2000}
 FINAL_ROOTS = {"baseline": 10000, "campaign": 20000}
 
 
-def run(output: Path, model_commit: str) -> None:
-    sha = subprocess.check_output(["git", "rev-parse", model_commit], text=True).strip()
-    subprocess.run(["git", "diff", "--quiet", sha, "--", "simulation", "requirements.txt"], check=True)
+def run(output: Path, model_commit: str, *, runner_commit: str = "HEAD") -> None:
+    provenance = verify_provenance(
+        model_commit, runner_commit, runner_files=('scripts/run_ceren_campaign.py', 'simulation/campaign_analysis.py'),
+    )
     output.mkdir(parents=True, exist_ok=False)
     config = SimulationConfig()
     scenarios = dict(zip(("baseline", "campaign"), campaign_configs(config), strict=True))
@@ -98,7 +100,7 @@ def run(output: Path, model_commit: str) -> None:
         plt.close(figure)
 
     metadata = {
-        "model_and_analysis_commit": sha,
+        **provenance,
         "scenario_configs": {name: asdict(scenario) for name, scenario in scenarios.items()},
         "seed_policy": "Each seed is the scenario/phase root plus its zero-based run offset. Pilot and final ranges are disjoint.",
         "pilot_seed_ranges_inclusive": {name: [root, root + PILOT_N - 1] for name, root in PILOT_ROOTS.items()},
@@ -127,5 +129,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="A new directory for generated results")
     parser.add_argument("--model-commit", default="HEAD", help="Expected Git revision of simulation code")
+    parser.add_argument("--runner-commit", default="HEAD", help="Expected Git revision of the runner and scenario code")
     args = parser.parse_args()
-    run(args.output, args.model_commit)
+    run(args.output, args.model_commit, runner_commit=args.runner_commit)
