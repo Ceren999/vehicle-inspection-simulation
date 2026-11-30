@@ -79,6 +79,47 @@ whether the target was achieved. Repeated width checks make the sample size
 data-dependent, so nominal t coverage does not imply exact sequential
 coverage. A constant pilot can also miss rare outcomes.
 
+### Baseline queue precision across all four stations
+
+The default 480-minute baseline admits arrivals before closing and measures
+through the later of closing and the last exit. The team selected a common
+absolute half-width target of **3.5 minutes** for the **95% Student t**
+intervals. The cap was 800 replications. Waiting is averaged per station
+visit within each run, then summarized across independent runs.
+
+| Queue | Pilot n | Pilot required n | Final n | Mean (min) | 95% CI lower | 95% CI upper | Half-width (min) | β (min) | Target met |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Registration | 30 | 30 | 198 | 0.369 | 0.346 | 0.392 | 0.023 | 3.5 | Yes |
+| Emissions | 30 | 171 | 198 | 37.591 | 34.867 | 40.316 | 2.724 | 3.5 | Yes |
+| Brake/suspension | 30 | 30 | 198 | 3.826 | 3.450 | 4.203 | 0.376 | 3.5 | Yes |
+| Adjustment bay | 30 | 100 | 198 | 26.395 | 22.980 | 29.810 | 3.415 | 3.5 | Yes |
+
+The four metrics share one 30-run pilot (seeds 70000–70029). C3 estimates
+`max(n, ceil(n × (h / β)²))` from sample size `n` and t half-width `h`.
+The largest pilot projection first took the shared sample to 171 runs.
+Adjustment still exceeded the target, so an additional batch took it to
+198. Final seeds were 70000–70197, including the original pilot once.
+All four observed half-widths met the target. C2 requires at least two
+finite observations for this analysis, and a constant sample has zero
+observed half-width. The model's zero-delay convention when a station
+has no visits is retained. These are per-queue nominal intervals.
+Adaptive stopping does not guarantee exact coverage, and the four
+intervals have no simultaneous-coverage adjustment.
+
+From the repository root with pinned dependencies installed, choose a
+fresh output directory.
+
+```bash
+MPLBACKEND=Agg python -m scripts.run_baseline_queue_precision /tmp/project17-queue-rerun \
+  --model-commit b6d4fd0 --runner-commit 77258e3 \
+  --beta 3.5 --pilot-n 30 --max-n 800 --base-seed 70000
+```
+
+The [saved results](../results/baseline_queue_precision/) include the
+raw replications, pilot plan, interval CSV, figure and exact configuration
+and seed record. The [notebook](../notebooks/project_foundation.ipynb)
+displays the same values and the full checked-out SimPy source.
+
 ### C4 and C5 · Campaign and shared analysis
 
 [`run_campaign_analysis()`](../simulation/campaign_analysis.py) compares the
@@ -136,7 +177,7 @@ frontend.
 
 | Check | Evidence |
 |---|---|
-| Full suite | **212 passed** in Python 3.12.14 using the pinned requirements. Two new semantic Event Graph tests, two provenance and extension tests, and a registration FCFS regression test passed. |
+| Full suite | **219 passed** in Python 3.12.14 using the pinned requirements. Two new semantic Event Graph tests, two provenance and extension tests, and a registration FCFS regression test passed. |
 | New integration tests | [Two end-to-end tests](../tests/test_project_integration.py) exercise the public C1–C7 interfaces with the real SimPy model. |
 | Statistical workflow | A seeded single run matches its replication row. Tests cross-check the C3 pilot and final intervals with C2, C4 and C5 Welch fields, campaign inputs, count conservation, rate denominators and exact CSV round trips. |
 | Event and animation workflow | Tests check arrivals before closing, drain after closing, time-weighted metrics against event reconstructions, queue and busy counts after seeking, event CSV round trips and HTML frames at every distinct event time. |

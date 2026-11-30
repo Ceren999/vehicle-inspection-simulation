@@ -1,0 +1,88 @@
+{
+  "model_and_analysis_commit": "b6d4fd085e7b37b09fd890a0c5621ec0f52c4458",
+  "runner_commit": "77258e32eb995525ce3c551364340a8a271e831b",
+  "source_sha256": {
+    "requirements.txt": "fd18a4366c7cd095f5c5f8eec32a089074cd6ff132fda6220333e4830b62e473",
+    "simulation/__init__.py": "d3ca8d084ec4d4cd0e2c453ea4e5a2847a172a6bb9e72d6a33170c38c447a838",
+    "simulation/config.py": "c2f9e7bbe5805118a1e34779132506deae13ccef94e6ab00877296708935c0ac",
+    "simulation/model.py": "c494efb5d7b1db80eb585600994e69586f8f0b98564d55629eaf92f4cf342dae",
+    "simulation/event_logging.py": "2927a0d5faa7f08632954df17e64a20c7cecf22d9ecb21f1451bba3940969c48",
+    "simulation/replications.py": "9ed195a651bc976decddcaa724eaa874ac74cabeac3f3143ef29d152dfcbb24a",
+    "simulation/confidence_intervals.py": "ffced57d023eb809a839778c9f90d57fa5a934589af08692935f0a21bfbe3e32",
+    "simulation/required_replications.py": "3b2b4a6b4e3a574529be4c9dc3786ad14717940bae98cdb43bf8b6f1536e0361",
+    "simulation/analysis.py": "d35bcb6bc961c31d157846ec1c3fe6fedf5900aaaf7615cc477653c250b316a0",
+    "scripts/experiment_provenance.py": "718936a2e21375533132ed296c0eaf0255e79d09085313d54e4cc0d2855e81ef",
+    "scripts/run_baseline_queue_precision.py": "1593d89e591342f61eacca582e9b296d067611a1a648e13c34ed1ab40969246f"
+  },
+  "baseline_config": {
+    "interarrival_mean": 4.0,
+    "registration_triangular": [
+      2.0,
+      3.0,
+      5.0
+    ],
+    "emissions_normal": [
+      8.0,
+      1.5
+    ],
+    "brake_suspension_uniform": [
+      6.0,
+      10.0
+    ],
+    "adjustment_mean": 15.0,
+    "registration_clerks": 2,
+    "emissions_lanes": 2,
+    "brake_suspension_lanes": 2,
+    "mechanics": 1,
+    "first_emissions_failure_probability": 0.15,
+    "first_brake_suspension_failure_probability": 0.1,
+    "retest_failure_probability": 0.2,
+    "arrival_window_minutes": 480,
+    "min_service_duration": 0.1
+  },
+  "queue_metrics": {
+    "avg_delay_registration": "Registration",
+    "avg_delay_emissions": "Emissions",
+    "avg_delay_brake_suspension": "Brake/suspension",
+    "avg_delay_adjustment": "Adjustment bay"
+  },
+  "confidence_level": 0.95,
+  "beta_minutes": 3.5,
+  "pilot_n": 30,
+  "max_n": 800,
+  "final_n": 198,
+  "pilot_seed_range_inclusive": [
+    70000,
+    70029
+  ],
+  "final_seed_range_inclusive": [
+    70000,
+    70197
+  ],
+  "seed_policy": "Consecutive disjoint seeds within the shared sample. The pilot is the retained prefix.",
+  "sample_plan": "One shared pilot with extensions to the largest unmet C3 projection, capped at max_n.",
+  "checked_sample_sizes": [
+    30,
+    171,
+    198
+  ],
+  "termination": "Admit before closing and measure through the later of closing and the last exit.",
+  "environment": {
+    "python": "3.12.14",
+    "system": "Linux",
+    "machine": "x86_64",
+    "packages": {
+      "simpy": "4.1.2",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "matplotlib": "3.10.8"
+    }
+  },
+  "artifact_sha256": {
+    "queue_confidence_intervals.csv": "8862edd85288d94f11f8edc234a86d7fefd07a14dd96b5df6104c4776c0fb9c2",
+    "queue_confidence_intervals.png": "3ddcc3a6c8d6c8a9a63c16d03f03093941dc97ffa83dc5559d077ae3eb271644",
+    "replication_planning.csv": "b04ace208072a224a62ce6615bdf0c0f7160b9fba1b576091d9e835e7e58ac4b",
+    "replication_results.csv": "d62fb48c9bc421089aa70ee41f843b4b321617eadc253b311578757d51148277"
+  }
+}
