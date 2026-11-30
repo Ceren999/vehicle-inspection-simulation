@@ -20,19 +20,19 @@ under study.
 Each scenario's seed block is `base_seed + index * n`, so every sample is
 independent; `run_lane_experiment`/`run_mechanic_experiment` validate this
 the same way C4 does. Reported metrics default to the station directly
-affected by the factor (delay, queue length, utilization) plus the two
-system-wide outcomes it can plausibly move (`avg_time_in_system`,
+affected by the factor (delay, queue length, utilization) plus two
+system-wide measures used to characterize the comparison (`avg_time_in_system`,
 `rejection_rate`); pass `metrics=None` to summarize every model metric
 instead.
 
 ### Replication planning (C3)
 
-A 20-run pilot on the most-loaded scenario's own station delay
+A 20-run pilot per scenario on the affected station's delay
 (`avg_delay_emissions` for I5, `avg_delay_adjustment` for I6) projects a
-required count for a 10-minute half-width target. The common final count is
+required count for a 10-minute half-width target. The original common final count was
 `min(150, max(60, *projections))`, run fresh (disjoint from the pilot seeds).
 
-| Experiment | Scenario | Pilot half-width (min) | C3 projected n | Final n | Final half-width (min) | Target met |
+| Experiment | Scenario | Pilot half-width (min) | C3 projected n | Original n | Original half-width (min) | Original target met |
 |---|---|---:|---:|---:|---:|---|
 | I5 | 1 lane | 18.36 | 68 | 68 | 13.25 | No |
 | I5 | 2 lanes | 10.57 | 23 | 68 | 5.15 | Yes |
@@ -40,45 +40,58 @@ required count for a 10-minute half-width target. The common final count is
 | I6 | 1 mechanic | 11.16 | 25 | 60 | 9.59 | Yes |
 | I6 | 2 mechanics | 1.38 | 20 | 60 | 0.54 | Yes |
 
-The saturated 1-lane scenario (see below) has high run-to-run variance in
-its own queueing delay and does not quite reach the 10-minute target at the
-shared final n of 68; its own projection alone would need a much larger
-sample. Raising the shared n to clear every scenario was judged not worth
-the added runtime given how large the effects already are relative to this
-half-width — see Results.
+The 10-minute target is team-selected. The authoritative assignment
+was unavailable. The original one-lane half-width of 13.25 minutes
+prompted one variance-planned extension. Applying the C3 projection to
+the original 68 observations projected 120 one-lane runs. We fixed one
+additional batch of 52, with a cap of 150 total, using seeds 51300–51351.
+The 68 original one-lane runs (51000–51067) were retained unchanged. The
+two- and three-lane samples remain 68 each, with seeds 51068–51135 and
+51136–51203. The expanded one-lane half-width is **8.93 minutes**, so
+the target was met. Welch comparisons support unequal sample sizes.
+The extension used the observed variance for planning and stopped after
+one fixed batch. Nominal intervals do not imply exact coverage for an
+adaptive sample size.
 
-## Results
+## Results and reproduction
 
-Full tables and figures: [`results/irem_experiments/`](../results/irem_experiments/)
-(`lane_experiment/`, `mechanic_experiment/`, each with `scenario_summary.csv`,
-`scenario_comparison.csv`, `replication_results.csv`, `replication_planning.csv`
-and PNG figures). Reproduce with:
+The original I5 and I6 artifacts remain archived. The
+[expanded I5 dataset](../results/irem_experiments/lane_experiment_expanded/)
+has 256 rows and supplies the final I5 table and figures below. The I6
+results are unchanged. Run from the repository root into a new directory.
 
 ```bash
-python -m scripts.run_irem_experiments /tmp/irem-experiments-rerun --model-commit <commit>
+MPLBACKEND=Agg python -m scripts.run_irem_experiments /tmp/irem-experiments-rerun \
+  --model-commit 76f85fc17fcdee99f423c242bbdb9c9680bbcf8e --runner-commit 9454291 \
+  --extend-one-lane-from results/irem_experiments/lane_experiment/replication_results.csv
 ```
+
+The [verification record](../results/irem_experiments/verified-reproduction.json)
+separates historical model and current runner commits, records both
+environments, and compares the archived and regenerated files. The full
+historical runs agreed numerically within `1e-11`; the largest observed
+absolute differences were below `6e-14`. Some CSV serializations and all
+eight capacity PNGs differed at the byte level between the recorded Darwin
+environment and the Linux rerun, which used different package versions.
+The data underlying the figures agreed. Metric and seed settings were
+held fixed during the historical rerun.
 
 ### I5 — emissions lanes (1, 2, 3)
 
-| Metric | Unit | 1 lane | 2 lanes (baseline) | 3 lanes | 1 lane − 2 lanes | 3 lanes − 2 lanes |
-|---|---|---:|---:|---:|---:|---:|
-| `avg_delay_emissions` | min | 269.62 | 34.73 | 2.76 | +234.88 [+220.73, +249.04] | −31.98 [−37.15, −26.81] |
-| `avg_queue_length_emissions` | vehicles | 33.08 | 7.76 | 0.65 | +25.32 [+23.34, +27.31] | −7.11 [−8.32, −5.89] |
-| `utilization_emissions` | % | 98.29 | 87.12 | 62.14 | +11.17 pp [+9.33, +13.00] | −25.0 pp [−27.21, −22.75] |
-| `avg_time_in_system` | min | 338.07 | 75.96 | 61.38 | +262.10 [+245.32, +278.88] | −14.58 [−22.80, −6.37] |
-| `rejection_rate` | % | 4.80 | 4.89 | 4.66 | −0.09 pp [−0.91, +0.73] | −0.23 pp [−0.91, +0.45] |
+| Metric | Unit | 1 lane (120) | 2 lanes (68, baseline) | 3 lanes (68) | 1 lane − 2 lanes, 95% CI | 3 lanes − 2 lanes, 95% CI |
+|---|---|---:|---:|---:|---|---|
+| `avg_delay_emissions` | min | 269.32 | 34.73 | 2.76 | +234.59 [+224.33, +244.84] | −31.98 [−37.15, −26.81] |
+| `avg_queue_length_emissions` | vehicles | 33.08 | 7.76 | 0.65 | +25.32 [+23.71, +26.93] | −7.11 [−8.32, −5.89] |
+| `utilization_emissions` | % | 98.26 | 87.12 | 62.14 | +11.14 pp [+9.31, +12.97] | −24.98 pp [−27.21, −22.75] |
+| `avg_time_in_system` | min | 337.34 | 75.96 | 61.38 | +261.37 [+249.05, +273.70] | −14.58 [−22.80, −6.37] |
+| `rejection_rate` | % | 4.88 | 4.89 | 4.66 | −0.02 pp [−0.73, +0.70] | −0.23 pp [−0.91, +0.45] |
 
-At 1 lane, emissions is essentially saturated (**98.3% utilization**, a
-queue averaging **33 vehicles**, and a mean visit wait of **4.5 hours**) —
-the station cannot keep up with arrivals at this service rate, and overall
-time in system balloons to nearly 5.6 hours. Going from 2 to 3 lanes still
-cuts the emissions delay by a further 92% and shaves 14.6 minutes off
-overall time in system, though with diminishing returns compared to the
-1-to-2-lane jump. **Rejection rate does not move with lane count** — every
-difference interval contains zero. This matches the model: rejection comes
-only from failing the same test twice (`p1`/`p_retest`), which are fixed
-probabilities independent of how long a vehicle waits in queue; adding
-lanes relieves congestion, not test outcomes.
+A single emissions lane remains nearly saturated and the system spends much
+longer in queue. The added observations narrow the one-lane mean interval
+without reversing the original engineering conclusion. Moving from two to
+three lanes still reduces emissions waiting and mean time in the system.
+Both rejection-rate difference intervals include zero. The capacity
+comparison holds all test failure probabilities fixed.
 
 ### I6 — adjustment-bay mechanics (1, 2)
 
@@ -100,30 +113,17 @@ visit adjustment under the default failure probabilities (15%/10% first-try
 failure) and the station is not the system's primary bottleneck at
 baseline.
 
-`rejection_rate` falls by about 1 percentage point with a second mechanic,
-and this interval happens to exclude zero. Take that at face value with
-caution: in the model, a rejection is decided purely by the fixed
-`p1`/`p_retest` draws at test time — adjustment capacity changes how long a
-vehicle *waits*, never whether it ultimately fails its re-test. The two
-scenarios also use independent (not common) random streams, so a
-same-sized true-null metric has roughly a 1-in-20 chance of showing a
-95%-interval that excludes zero by chance alone across these five reported
-metrics. Given the known independence of rejection from mechanic count,
-this result reads as that kind of sampling artifact rather than a real
-capacity effect, and the emissions-lane comparison above is the more
-reliable read on what actually moves `rejection_rate` in this model (which
-is: nothing tried in either experiment, since both only change capacity,
-not failure probabilities).
+The observed rejection-rate difference is −1.02 percentage points, with
+a nominal interval that excludes zero. This is an exploratory comparison
+among several unadjusted metrics. Both scenarios use the same first-attempt
+and re-test failure probabilities. Capacity changes resource availability
+in the model. The observed difference alone does not justify a causal claim
+about the probability of failing an inspection.
 
 ## Caveats
 
-These findings carry the same caveats as C4: fixed-size, non-sequential 95%
-Student t and Welch intervals, no multiple-comparison adjustment, and
-software-verification rather than real-world validation (see
-[Ceren's report](ceren-methodology-and-results.md#verification-evidence-and-test-summary)
-for the underlying model checks). The 1-lane scenario's own interval misses
-its 10-minute planning target — read its point estimate alongside the wide
-interval rather than the half-width alone. `vehicles_arrived` is not
-reported here because the model admits before closing regardless of
-downstream congestion, so lane and mechanic counts are not expected to move
-admission counts.
+Intervals are per metric, with no multiplicity adjustment. Precision
+targets refer to each scenario's local delay mean. They do not apply to
+every outcome or guarantee a target for each difference. Internal
+consistency tests establish software verification. Empirical validation
+would require representative inspection-station data.

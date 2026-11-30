@@ -136,7 +136,7 @@ frontend.
 
 | Check | Evidence |
 |---|---|
-| Full suite | **174 passed** in an isolated Python 3.12.14 environment using the pinned requirements. No unresolved test failures. |
+| Full suite | **212 passed** in Python 3.12.14 using the pinned requirements. Two new semantic Event Graph tests, two provenance and extension tests, and a registration FCFS regression test passed. |
 | New integration tests | [Two end-to-end tests](../tests/test_project_integration.py) exercise the public C1–C7 interfaces with the real SimPy model. |
 | Statistical workflow | A seeded single run matches its replication row. Tests cross-check the C3 pilot and final intervals with C2, C4 and C5 Welch fields, campaign inputs, count conservation, rate denominators and exact CSV round trips. |
 | Event and animation workflow | Tests check arrivals before closing, drain after closing, time-weighted metrics against event reconstructions, queue and busy counts after seeking, event CSV round trips and HTML frames at every distinct event time. |
@@ -243,19 +243,22 @@ lists both full configurations, seed ranges, selected metrics, methods,
 package versions and precision settings.
 
 From the repository root with dependencies installed, use a new output
-directory. The script checks that the simulation and requirements match the
-recorded revision.
+directory. The runner checks the relevant model and statistical files against the
+historical revision. It checks the scenario module and runner separately
+and records hashes for all verified files.
 
 ```bash
 MPLBACKEND=Agg python -m scripts.run_ceren_campaign /tmp/ceren-campaign-rerun \
-  --model-commit 9f12e680a3f0056f64bd20ea7832e922299ee001
+  --model-commit 9f12e680a3f0056f64bd20ea7832e922299ee001 --runner-commit 9454291
 ```
 
 - [Final replications](../results/ceren_campaign/replication_results.csv), [scenario summary](../results/ceren_campaign/scenario_summary.csv), [scenario comparison](../results/ceren_campaign/scenario_comparison.csv) and [precision plan](../results/ceren_campaign/replication_planning.csv)
 - [Primary means](../results/ceren_campaign/primary_means.png), [primary difference](../results/ceren_campaign/primary_difference.png), [adjustment wait difference](../results/ceren_campaign/adjustment_wait_difference.png) and [rejection rate difference](../results/ceren_campaign/rejection_rate_difference.png)
 
-The full rerun reproduced all nine artifacts byte for byte in the same
-environment. Recalculation from the 554 raw runs checked all 46 scenario
+The full rerun from the current main-based branch reproduced all four
+CSV files and four PNGs byte for byte. The original metadata is preserved.
+The [verification record](../results/ceren_campaign/verified-reproduction.json)
+adds the runner revision, source hashes, environment and artifact comparisons. Recalculation from the 554 raw runs checked all 46 scenario
 mean intervals and 23 Welch difference intervals. The figures are
 generated directly from these final tables. Values shown in the report
 are rounded, and the CSVs retain the numeric source values.

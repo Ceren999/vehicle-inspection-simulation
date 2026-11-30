@@ -1,0 +1,220 @@
+{
+  "model_and_analysis_commit": "9f12e680a3f0056f64bd20ea7832e922299ee001",
+  "runner_commit": "9454291a6263fcb850c540ce1c46f9fa1dc9cba3",
+  "source_sha256": {
+    "requirements.txt": "fd18a4366c7cd095f5c5f8eec32a089074cd6ff132fda6220333e4830b62e473",
+    "simulation/__init__.py": "d3ca8d084ec4d4cd0e2c453ea4e5a2847a172a6bb9e72d6a33170c38c447a838",
+    "simulation/config.py": "c2f9e7bbe5805118a1e34779132506deae13ccef94e6ab00877296708935c0ac",
+    "simulation/model.py": "c494efb5d7b1db80eb585600994e69586f8f0b98564d55629eaf92f4cf342dae",
+    "simulation/event_logging.py": "2927a0d5faa7f08632954df17e64a20c7cecf22d9ecb21f1451bba3940969c48",
+    "simulation/replications.py": "9ed195a651bc976decddcaa724eaa874ac74cabeac3f3143ef29d152dfcbb24a",
+    "simulation/confidence_intervals.py": "ffced57d023eb809a839778c9f90d57fa5a934589af08692935f0a21bfbe3e32",
+    "simulation/required_replications.py": "3b2b4a6b4e3a574529be4c9dc3786ad14717940bae98cdb43bf8b6f1536e0361",
+    "simulation/analysis.py": "d35bcb6bc961c31d157846ec1c3fe6fedf5900aaaf7615cc477653c250b316a0",
+    "scripts/experiment_provenance.py": "718936a2e21375533132ed296c0eaf0255e79d09085313d54e4cc0d2855e81ef",
+    "scripts/run_ceren_campaign.py": "40d144be31b96936eda53276b0ea045018509a0c127de908a671d291642e9ea1",
+    "simulation/campaign_analysis.py": "b38f51610473ddd23ed19c1fe277e9d8d9be3568c8fec00c8eadf9836730d840"
+  },
+  "scenario_configs": {
+    "baseline": {
+      "interarrival_mean": 4.0,
+      "registration_triangular": [
+        2.0,
+        3.0,
+        5.0
+      ],
+      "emissions_normal": [
+        8.0,
+        1.5
+      ],
+      "brake_suspension_uniform": [
+        6.0,
+        10.0
+      ],
+      "adjustment_mean": 15.0,
+      "registration_clerks": 2,
+      "emissions_lanes": 2,
+      "brake_suspension_lanes": 2,
+      "mechanics": 1,
+      "first_emissions_failure_probability": 0.15,
+      "first_brake_suspension_failure_probability": 0.1,
+      "retest_failure_probability": 0.2,
+      "arrival_window_minutes": 480,
+      "min_service_duration": 0.1
+    },
+    "campaign": {
+      "interarrival_mean": 4.0,
+      "registration_triangular": [
+        2.0,
+        3.0,
+        5.0
+      ],
+      "emissions_normal": [
+        8.0,
+        1.5
+      ],
+      "brake_suspension_uniform": [
+        6.0,
+        10.0
+      ],
+      "adjustment_mean": 15.0,
+      "registration_clerks": 2,
+      "emissions_lanes": 2,
+      "brake_suspension_lanes": 2,
+      "mechanics": 1,
+      "first_emissions_failure_probability": 0.075,
+      "first_brake_suspension_failure_probability": 0.05,
+      "retest_failure_probability": 0.2,
+      "arrival_window_minutes": 480,
+      "min_service_duration": 0.1
+    }
+  },
+  "seed_policy": "Each seed is the scenario/phase root plus its zero-based run offset. Pilot and final ranges are disjoint.",
+  "pilot_seed_ranges_inclusive": {
+    "baseline": [
+      1000,
+      1029
+    ],
+    "campaign": [
+      2000,
+      2029
+    ]
+  },
+  "final_seed_ranges_inclusive": {
+    "baseline": [
+      10000,
+      10276
+    ],
+    "campaign": [
+      20000,
+      20276
+    ]
+  },
+  "pilot_replications_per_scenario": 30,
+  "final_replications_per_scenario": 277,
+  "final_replication_floor": 100,
+  "final_replication_cap": 800,
+  "confidence_level": 0.95,
+  "primary_metric": "avg_time_in_system",
+  "secondary_metrics": [
+    "avg_delay_emissions",
+    "avg_delay_brake_suspension",
+    "avg_delay_adjustment",
+    "avg_queue_length_adjustment",
+    "utilization_adjustment",
+    "rejection_rate",
+    "vehicles_arrived",
+    "vehicles_passed_direct",
+    "vehicles_passed_retest",
+    "vehicles_rejected"
+  ],
+  "exported_metrics": [
+    "simulation_duration_minutes",
+    "vehicles_arrived",
+    "vehicles_passed_direct",
+    "vehicles_passed_retest",
+    "vehicles_rejected",
+    "rejection_rate",
+    "avg_time_in_system",
+    "avg_time_in_system_passed_direct",
+    "avg_time_in_system_passed_retest",
+    "avg_time_in_system_rejected",
+    "avg_number_in_system",
+    "avg_delay_registration",
+    "avg_queue_length_registration",
+    "utilization_registration",
+    "avg_delay_emissions",
+    "avg_queue_length_emissions",
+    "utilization_emissions",
+    "avg_delay_brake_suspension",
+    "avg_queue_length_brake_suspension",
+    "utilization_brake_suspension",
+    "avg_delay_adjustment",
+    "avg_queue_length_adjustment",
+    "utilization_adjustment"
+  ],
+  "mean_target_half_width_minutes": 3.5,
+  "difference_target_half_width_minutes": 5.0,
+  "termination": "Admit before closing and measure through the later of closing and the last exit.",
+  "methods": "C3 pilot Student t projections, fresh fixed-size C4 final runs, C2 Student t mean intervals and C4/C5 Welch\u2013Satterthwaite difference intervals.",
+  "environment": {
+    "python": "3.12.14",
+    "system": "Linux",
+    "machine": "x86_64",
+    "packages": {
+      "simpy": "4.1.2",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "matplotlib": "3.10.8"
+    }
+  },
+  "historical_environment": {
+    "python": "3.12.14",
+    "system": "Linux",
+    "machine": "x86_64",
+    "packages": {
+      "simpy": "4.1.2",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "matplotlib": "3.10.8"
+    }
+  },
+  "archive_comparison": {
+    ".": {
+      "replication_results.csv": {
+        "rows": 554,
+        "max_absolute_numeric_difference": 0.0,
+        "original_sha256": "a2e959b7ebdfc98b7eef907f4fd969667868cb22ead3401240440d73a253036b",
+        "rerun_sha256": "a2e959b7ebdfc98b7eef907f4fd969667868cb22ead3401240440d73a253036b",
+        "byte_identical": true
+      },
+      "scenario_summary.csv": {
+        "rows": 46,
+        "max_absolute_numeric_difference": 0.0,
+        "original_sha256": "1f645a1ac8da97595725fbcfe3d78443a5427f34cf418d5e7259620be06894a7",
+        "rerun_sha256": "1f645a1ac8da97595725fbcfe3d78443a5427f34cf418d5e7259620be06894a7",
+        "byte_identical": true
+      },
+      "scenario_comparison.csv": {
+        "rows": 23,
+        "max_absolute_numeric_difference": 0.0,
+        "original_sha256": "c4ae9ea72cce8f4ed11ffeaf9e3edb963a2f34e5b298b8e5eda9afb8dfe2613d",
+        "rerun_sha256": "c4ae9ea72cce8f4ed11ffeaf9e3edb963a2f34e5b298b8e5eda9afb8dfe2613d",
+        "byte_identical": true
+      },
+      "replication_planning.csv": {
+        "rows": 3,
+        "max_absolute_numeric_difference": 0.0,
+        "original_sha256": "941f00c435e284da0acc849ac7584f17ca82beb42b1e34726cf28e75b1837a36",
+        "rerun_sha256": "941f00c435e284da0acc849ac7584f17ca82beb42b1e34726cf28e75b1837a36",
+        "byte_identical": true
+      },
+      "adjustment_wait_difference.png": {
+        "original_sha256": "9543d0404f90696a67d70b3b953a36e00da1df3e3ff630d672282d2e7b332325",
+        "rerun_sha256": "9543d0404f90696a67d70b3b953a36e00da1df3e3ff630d672282d2e7b332325",
+        "byte_identical": true,
+        "pixel_identical": true
+      },
+      "primary_means.png": {
+        "original_sha256": "be250e522ce9536cbf0a508ce3f3609922026ddcccb15f9844012070b1f416fd",
+        "rerun_sha256": "be250e522ce9536cbf0a508ce3f3609922026ddcccb15f9844012070b1f416fd",
+        "byte_identical": true,
+        "pixel_identical": true
+      },
+      "rejection_rate_difference.png": {
+        "original_sha256": "abf76f8f391efeeca533eaa0ae87b74afce0c153b356488551a67ddc2b1f147a",
+        "rerun_sha256": "abf76f8f391efeeca533eaa0ae87b74afce0c153b356488551a67ddc2b1f147a",
+        "byte_identical": true,
+        "pixel_identical": true
+      },
+      "primary_difference.png": {
+        "original_sha256": "bd35b458bd411cd63b5da03b613c333f3d727b5f4e8af738c9cd584d653ae0e7",
+        "rerun_sha256": "bd35b458bd411cd63b5da03b613c333f3d727b5f4e8af738c9cd584d653ae0e7",
+        "byte_identical": true,
+        "pixel_identical": true
+      }
+    }
+  }
+}
