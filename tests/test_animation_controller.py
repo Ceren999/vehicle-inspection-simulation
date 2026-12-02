@@ -94,6 +94,50 @@ def test_forward_backward_seek_ties_and_stable_event_order():
     assert controller.seek(2) == second
 
 
+def test_simultaneous_queue_entries_follow_event_order_after_seek_and_reset():
+    first = _retest_events()
+    second = tuple(replace(event, vehicle_id=9) for event in first)
+    controller = AnimationController((*second, *first))
+    waiting = controller.seek(1)
+    assert waiting.vehicles[9].queue_entry_order == 2
+    assert waiting.vehicles[1].queue_entry_order == 4
+    assert controller.seek(2).vehicles[9].queue_entry_order is None
+    controller.seek(controller.end_time)
+    assert controller.seek(1) == waiting
+    assert not controller.reset().vehicles
+    assert controller.seek(1) == waiting
+
+
+@pytest.mark.parametrize("station, options, vehicle_id", [
+    ("emissions", {"emissions_lanes": 1, "first_emissions_failure_probability": 1}, 1),
+    ("brake_suspension", {"brake_suspension_lanes": 1, "first_brake_suspension_failure_probability": 1}, 2),
+])
+def test_retest_enters_behind_waiting_vehicles(station, options, vehicle_id):
+    config = SimulationConfig(
+        arrival_window_minutes=60, interarrival_mean=2, retest_failure_probability=0, **options
+    )
+    result = run_simulation(config, seed=42)
+    visits = [
+        (order, event.time_minutes)
+        for order, event in enumerate(result.events, start=1)
+        if event.vehicle_id == vehicle_id and event.station == station and event.event_type == "queue_enter"
+    ]
+    (first_order, _), (retest_order, retest_time) = visits
+    controller = AnimationController(result)
+    resumed = controller.seek(retest_time)
+    returning = resumed.vehicles[vehicle_id]
+    assert returning.is_retesting
+    assert returning.status == "queued"
+    assert returning.queue_entry_order == retest_order > first_order
+    assert any(
+        other_id > vehicle_id and state.queue_entry_order < retest_order
+        for other_id, state in resumed.vehicles.items()
+        if state.station == station and state.status == "queued"
+    )
+    controller.seek(controller.end_time)
+    assert controller.seek(retest_time) == resumed
+
+
 @pytest.mark.parametrize("rejected", [False, True])
 def test_adjustment_retest_and_terminal_outcomes(rejected):
     controller = AnimationController(_retest_events(rejected=rejected))
@@ -134,6 +178,8 @@ def test_snapshots_cannot_mutate_controller_or_change_on_later_seeks():
         snapshot.stations["registration"] = None
     with pytest.raises(FrozenInstanceError):
         snapshot.vehicles[1].status = "changed"
+    with pytest.raises(FrozenInstanceError):
+        snapshot.vehicles[1].queue_entry_order = 99
     with pytest.raises(FrozenInstanceError):
         snapshot.stations["registration"].queued = 10
     with pytest.raises(FrozenInstanceError):
@@ -209,13 +255,28 @@ def test_real_model_matches_single_run_counts_at_every_event_time():
         timestamps, values = series
         return values[bisect_right(timestamps, time) - 1]
 
-    for time in sorted({0, controller.end_time, *(event.time_minutes for event in result.events)}):
+    orders = {station: {} for station in STATIONS}
+    seen = 0
+    event_times = [event.time_minutes for event in result.events]
+    for time in sorted({0, controller.end_time, *event_times}):
         snapshot = controller.seek(time)
+        applied = bisect_right(event_times, time)
+        for order, event in enumerate(result.events[seen:applied], start=seen + 1):
+            if event.event_type == "queue_enter":
+                orders[event.station][event.vehicle_id] = order
+            elif event.event_type == "service_start":
+                del orders[event.station][event.vehicle_id]
+        seen = applied
         assert snapshot.vehicles_in_system == count_at(system_series, time)
         for station in STATIONS:
             assert snapshot.stations[station] == StationState(
                 count_at(queue_series[station], time), count_at(busy_series[station], time)
             )
+            assert {
+                vehicle_id: state.queue_entry_order
+                for vehicle_id, state in snapshot.vehicles.items()
+                if state.status == "queued" and state.station == station
+            } == orders[station]
 
     final = controller.snapshot()
     assert final.completed_count == result.metrics["vehicles_arrived"]
