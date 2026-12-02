@@ -142,12 +142,16 @@ def render_snapshot(ax, snapshot: AnimationSnapshot, layout: RenderLayout) -> No
     for name in STATIONS:
         _draw_zone(ax, name, layout.zones[name], layout.capacities[name])
 
-    ax.add_patch(Circle(ENTRY_POINT, 0.35, facecolor="white", edgecolor="#333333", linewidth=1.2, zorder=2))
-    ax.annotate("Entry", ENTRY_POINT, ha="center", va="center", fontsize=7, zorder=3)
-    ax.add_patch(Circle(DEPART_POINT, 0.35, facecolor="#CFE8CF", edgecolor="#2E7D32", linewidth=1.2, zorder=2))
-    ax.annotate("Depart", DEPART_POINT, ha="center", va="center", fontsize=7, zorder=3)
-    ax.add_patch(Circle(REJECT_POINT, 0.35, facecolor="#F5C6C6", edgecolor="#B71C1C", linewidth=1.2, zorder=2))
-    ax.annotate("Reject", REJECT_POINT, ha="center", va="center", fontsize=7, zorder=3)
+    for label, point, face, edge in (
+        ("Entry", ENTRY_POINT, "white", "#333333"),
+        ("Depart", DEPART_POINT, "#CFE8CF", "#2E7D32"),
+        ("Reject", REJECT_POINT, "#F5C6C6", "#B71C1C"),
+    ):
+        ax.add_patch(Circle(point, 0.35, facecolor=face, edgecolor=edge, linewidth=1.2, zorder=2))
+        ax.annotate(
+            label, point, xytext=(point[0] + 0.55, point[1]),
+            ha="left", va="center", fontsize=7, zorder=3,
+        )
 
     by_station: dict[str, dict[str, list[int]]] = {
         name: {"queued": [], "in_service": []} for name in STATIONS
@@ -166,7 +170,12 @@ def render_snapshot(ax, snapshot: AnimationSnapshot, layout: RenderLayout) -> No
 
     for name in STATIONS:
         zone = layout.zones[name]
-        queued_ids = sorted(by_station[name]["queued"])
+        # Controller snapshots have a recorded order. Hand-built snapshots
+        # without it retain their mapping order for those vehicles.
+        queued_ids = sorted(
+            by_station[name]["queued"],
+            key=lambda vehicle_id: snapshot.vehicles[vehicle_id].queue_entry_order or 0,
+        )
         shown, overflow = queued_ids[:_MAX_QUEUE_SHOWN], queued_ids[_MAX_QUEUE_SHOWN:]
         for vehicle_id, position in zip(shown, _queue_slot_positions(zone, len(shown))):
             retesting = snapshot.vehicles[vehicle_id].is_retesting

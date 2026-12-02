@@ -669,8 +669,8 @@ so it is a drop-in replacement with a richer picture instead of text counts.
 | Function | Behavior |
 |---|---|
 | `animation_renderer.build_layout(config) -> RenderLayout` | Captures each station's capacity (from `config`) once; reuse the same `RenderLayout` across every frame of one run. |
-| `animation_renderer.render_snapshot(ax, snapshot, layout)` | Clears `ax` and redraws all four station zones (dashed box, capacity label, one outlined slot per server) plus one marker per vehicle, placed by its *actual* logged `station`/`status` — not aggregate counts. Queued markers fill a FCFS-ordered strip (vehicle IDs ascending, which is arrival order); past 10 shown, the rest collapse to a "+N more" label. Service markers fill one numbered slot each. A vehicle with `is_retesting=True` is drawn in orange instead of blue, so the re-test loop through adjustment is visibly distinguishable from a first attempt. |
-| `dashboard.render_dashboard(ax, snapshot, layout)` | Clears its own `ax` and redraws the clock, `On site`/`Passed`/`Rejected` counts, one queue-length + occupancy bar per station (`busy/capacity`, as a percentage), and a drawn row of Restart/Play-Pause/Step control buttons (plain ASCII labels — a visual design only; see below). |
+| `animation_renderer.render_snapshot(ax, snapshot, layout)` | Clears `ax` and redraws all four station zones (dashed box, capacity label, one outlined slot per server) plus one marker per vehicle, placed by its *actual* logged `station`/`status` — not aggregate counts. Queued markers fill an FCFS-ordered strip based on each vehicle's current `queue_enter` event, including re-test visits; past 10 shown, the rest collapse to a "+N more" label. Service markers fill one numbered slot each. A vehicle with `is_retesting=True` is drawn in orange instead of blue, so the re-test loop through adjustment is visibly distinguishable from a first attempt. |
+| `dashboard.render_dashboard(ax, snapshot, layout)` | Clears its own `ax` and redraws the clock, `On site`/`Passed`/`Rejected` counts, one queue-length + occupancy bar per station (`busy/capacity`, as a percentage), and a note directing viewers to the HTML player's controls below the animation. |
 | `visual_preview.vehicle_animation(controller, config, *, interval_ms=200) -> FuncAnimation` | Builds a two-panel figure (station view + dashboard) and returns an animation over the same frame policy as the C7 diagnostic: time zero, every distinct event timestamp, and `end_time`. |
 
 Layout positions mirror `simulation/event_graph.py`'s station placement
@@ -682,14 +682,8 @@ always logs the next event (a routing decision or the next station's
 `queue_enter`) at the identical timestamp — so the renderer does not need
 a case for it.
 
-The dashboard's control buttons are drawn, not wired up — in the HTML
-export the player's own native controls (play, pause, scrub) supply the
-actual interactivity, so no custom widgets or JavaScript are needed and the
-figure stays Colab-safe. Button labels are plain ASCII (`|< Restart`,
-`> Play / Pause`, `>| Step`) specifically so they never render as
-missing-glyph boxes — Matplotlib's default font has no icon glyphs for
-play/pause/restart symbols, which is why a first draft using them (⏮⏯⏭)
-had to be replaced.
+Use Matplotlib's native HTML player controls below the animation to
+play, pause, restart, step, or scrub through frames.
 
 ### Colab visual frontend example
 

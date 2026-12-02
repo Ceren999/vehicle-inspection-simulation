@@ -3,11 +3,15 @@
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
 
-from simulation import SimulationConfig, SimulationEvent
+from simulation import SimulationConfig, SimulationEvent, run_simulation
 from simulation.animation_controller import AnimationController
 from simulation.animation_renderer import (
+    DEPART_POINT,
+    ENTRY_POINT,
+    REJECT_POINT,
     _NORMAL_COLOR,
     _RETEST_COLOR,
+    _queue_slot_positions,
     build_layout,
     render_snapshot,
 )
@@ -163,6 +167,41 @@ def test_queue_overflow_shows_a_count_instead_of_unbounded_markers():
         render_snapshot(ax, snapshot, layout)
         overflow_texts = [text.get_text() for text in ax.texts if "more" in text.get_text()]
         assert overflow_texts == ["+2 more"]
+    finally:
+        plt.close(fig)
+
+
+def test_emissions_markers_follow_audited_fcfs_order():
+    config = SimulationConfig(arrival_window_minutes=60, emissions_lanes=1)
+    controller = AnimationController(run_simulation(config, seed=42))
+    layout = build_layout(config)
+    fig, ax = plt.subplots()
+    try:
+        for time in (15.487063, controller.end_time, 15.487063):
+            render_snapshot(ax, controller.seek(time), layout)
+            labels = {text.xy: text.get_text() for text in ax.texts if text.get_text().isdigit()}
+            positions = _queue_slot_positions(layout.zones["emissions"], 3)
+            if time == controller.end_time:
+                assert not labels
+            else:
+                assert [labels[position] for position in positions] == ["3", "5", "4"]
+    finally:
+        plt.close(fig)
+
+
+def test_entry_and_exit_labels_do_not_cover_original_markers():
+    from matplotlib.patches import Circle
+
+    fig, ax = plt.subplots()
+    try:
+        render_snapshot(ax, AnimationController(_events()).snapshot(), build_layout(CONFIG))
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for name, point in (("Entry", ENTRY_POINT), ("Depart", DEPART_POINT), ("Reject", REJECT_POINT)):
+            marker, = [patch for patch in ax.patches if isinstance(patch, Circle) and patch.center == point]
+            label, = [text for text in ax.texts if text.get_text() == name]
+            assert label.xy == point
+            assert label.get_window_extent(renderer).x0 > marker.get_window_extent(renderer).x1
     finally:
         plt.close(fig)
 

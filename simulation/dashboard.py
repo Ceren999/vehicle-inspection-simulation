@@ -1,21 +1,8 @@
-"""Text/bar dashboard panel for one AnimationController snapshot (I8).
-
-Shows the simulation clock, each station's queue and occupancy, the
-running passed/rejected/on-site counts, and a row of playback control
-buttons. Pairs with simulation.animation_renderer's 2D station view in the
-same figure.
-
-The buttons are a visual design only — in the HTML export
-(simulation.visual_preview, via FuncAnimation.to_jshtml()) the actual
-play/pause/restart/scrub interactivity comes from the player's own native
-controls, which work without any custom JavaScript. Drawing matching
-buttons here keeps the dashboard self-descriptive as a still image too
-(e.g. a notebook screenshot or a printed report figure).
-"""
+"""Dashboard counts and guidance for the native HTML animation controls."""
 
 from __future__ import annotations
 
-from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.patches import Rectangle
 
 from .animation_controller import STATIONS, AnimationSnapshot
 from .animation_renderer import RenderLayout
@@ -28,28 +15,6 @@ _LABELS = {
 }
 _BAR_COLOR = "#4477AA"
 _BAR_BACKGROUND = "#E8EEFC"
-_BUTTON_FACE = "#E8EEFC"
-_BUTTON_EDGE = "#2448A8"
-_BUTTONS = ("|< Restart", "> Play / Pause", ">| Step")
-
-
-def _draw_controls(ax, *, y: float, height: float = 0.9) -> None:
-    """Draw a row of non-interactive button glyphs (see module docstring)."""
-    gap = 0.3
-    width = (10 - 2 * 0.3 - (len(_BUTTONS) - 1) * gap) / len(_BUTTONS)
-    x = 0.3
-    for label in _BUTTONS:
-        ax.add_patch(
-            FancyBboxPatch(
-                (x, y), width, height, boxstyle="round,pad=0.05,rounding_size=0.12",
-                facecolor=_BUTTON_FACE, edgecolor=_BUTTON_EDGE, linewidth=1.2, zorder=2,
-            )
-        )
-        ax.annotate(
-            label, (x + width / 2, y + height / 2), ha="center", va="center",
-            fontsize=8.5, fontweight="bold", color=_BUTTON_EDGE, zorder=3,
-        )
-        x += width + gap
 
 
 def render_dashboard(ax, snapshot: AnimationSnapshot, layout: RenderLayout) -> None:
@@ -91,4 +56,7 @@ def render_dashboard(ax, snapshot: AnimationSnapshot, layout: RenderLayout) -> N
             ha="left", va="center", fontsize=7, color="#333333",
         )
 
-    _draw_controls(ax, y=0.3)
+    ax.annotate(
+        "Use the HTML player controls below the animation.",
+        (0.3, 0.65), ha="left", va="center", fontsize=8.5, color="#333333",
+    )

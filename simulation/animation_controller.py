@@ -26,12 +26,13 @@ _STATUS = {
 
 @dataclass(frozen=True)
 class VehicleState:
-    """Latest logged vehicle state, including a known pending re-test."""
+    """Latest state and the 1-based event order of its current queue entry."""
 
     status: str
     station: str | None
     pending_retest_station: str | None = None
     failed_stations: tuple[str, ...] = ()
+    queue_entry_order: int | None = None
 
     @property
     def is_retesting(self) -> bool:
@@ -142,9 +143,11 @@ class AnimationController:
         previous = self._vehicles[vehicle_id]
         pending = previous.pending_retest_station
         failures = previous.failed_stations
+        queue_entry_order = None
         if kind == "queue_enter":
             counts = self._stations[station]
             self._stations[station] = replace(counts, queued=counts.queued + 1)
+            queue_entry_order = self._event_index + 1
         elif kind == "service_start":
             counts = self._stations[station]
             self._stations[station] = StationState(counts.queued - 1, counts.busy + 1)
@@ -159,7 +162,9 @@ class AnimationController:
         elif kind in {"departure", "rejected"}:
             self._completed_count += 1
             self._rejected_count += int(kind == "rejected")
-        self._vehicles[vehicle_id] = VehicleState(status, station, pending, failures)
+        self._vehicles[vehicle_id] = VehicleState(
+            status, station, pending, failures, queue_entry_order
+        )
 
     def _seek(self, target: float) -> None:
         if target < self._simulation_time:
