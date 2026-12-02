@@ -235,19 +235,16 @@ rather than one-factor-at-a-time effects.
 (C7, backend) replays a run's validated event log into immutable snapshots
 (per-vehicle status/station, per-station queue/busy counts). On top of it,
 [`simulation/animation_renderer.py`](../simulation/animation_renderer.py)
-(I7) draws the four stations as zones with FCFS-ordered queue markers and
-numbered service slots — one marker per *actual* vehicle, not aggregate
-counts, with a distinct color while a vehicle is on its re-test visit — and
-[`simulation/dashboard.py`](../simulation/dashboard.py) (I8) adds the clock,
-pass/reject counts, per-station occupancy bars, and a drawn row of
-Restart/Play-Pause/Step control buttons alongside it.
+(I7) draws the four stations with FCFS-ordered queue markers and outlined
+service slots. Markers show vehicle IDs and use a distinct color during a
+re-test visit. [`simulation/dashboard.py`](../simulation/dashboard.py) (I8)
+adds the clock, pass/reject counts, per-station occupancy bars, and the
+guidance label “Use the HTML player controls below the animation.”
 `simulation.visual_preview.vehicle_animation` combines both into one
-Colab-safe HTML animation (`FuncAnimation.to_jshtml()`). The drawn buttons
-are a visual design, not wired-up controls — the HTML player's own native
-controls (play, pause, scrub) supply the actual interactivity, with no
-custom widgets or JavaScript needed, so the same figure stays meaningful
-both as a live export and as a still screenshot. See the notebook's "2D
-visual frontend and dashboard" section for a live example.
+HTML animation using `FuncAnimation.to_jshtml()`. Matplotlib's native HTML
+player controls below the animation handle play, pause, frame stepping,
+and seeking. See the notebook's “2D visual frontend and dashboard” section
+for the 60-minute, single-emissions-lane demonstration.
 
 ## 9. Reproducing the experiments
 
@@ -282,9 +279,14 @@ and package versions differ from the original rendering environment.
   Its nominal intervals do not guarantee exact adaptive coverage.
 - A clean Jupyter run executed 12 non-frontend notebook code cells.
   It rendered the Event Graph, both SimPy source files, the saved queue
-  table and figure, and the C7 diagnostic HTML. Live Colab was unavailable
-  in the verification environment. Visual playback and frontend acceptance
-  remain in a separate workstream.
+  table and figure, and the C7 diagnostic HTML.
+- In the subsequent frontend acceptance check, all 224 pytest tests
+  passed. The check covered 8 deterministic scenarios and 1,102 animation
+  frames. The displayed FCFS queue order at all four stations matched the
+  actual SimPy events. The notebook demonstration played from start to
+  finish in local Chromium. The user independently confirmed playback of
+  the updated animation in their Google Colab session. The evidence is
+  limited to those tested environments.
 - The [provisional submission checklist](assignment-compliance-checklist.md)
   records the two quoted requirements verified here. Other instructor
   requirements and the submission format remain unverified.
