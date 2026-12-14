@@ -14,7 +14,7 @@ reproduction records:
 - [İrem's lane/mechanic experiments](irem-lane-mechanic-experiments.md) — I5/I6
   (emissions-lane and second-mechanic capacity experiments).
 
-Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (219
+Code: [`simulation/`](../simulation/). Tests: [`tests/`](../tests/) (224
 passing). Notebook: [`notebooks/project_foundation.ipynb`](../notebooks/project_foundation.ipynb).
 
 ## 1. Problem and model
@@ -62,7 +62,7 @@ states the 0.20 re-test failure probability.
 
 | Check | Evidence |
 |---|---|
-| Full test suite | **219 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
+| Full test suite | **224 passed**, no failures, in this environment with the pinned requirements (`python -m pytest`). |
 | Model-level (I1/I2) | `tests/test_model.py`: determinism under a fixed seed, vehicle-count conservation, forced-probability edge cases (certain pass, certain reject, certain-first-fail-then-pass), registration FCFS ordering and single-capacity nonoverlap, arrival-window admission cutoff with correct drain. |
 | Single-run self-consistency (I4) | `simulation/single_run.py`'s `validate_against_metrics` independently rebuilds every time-weighted average and vehicle-group count from the raw event log and compares it against what the model tracked internally — verified within the default absolute tolerance of **1e-6 across five seeds** (`tests/test_single_run.py`). |
 | Event log validity (C6) | `simulation/event_logging.py`'s `validate_events` checks chronology, station-visit order, first-failure→adjustment→same-station-retest routing, and terminal events (departure/rejected). Used as a precondition by the animation controller and in the integration tests. |
