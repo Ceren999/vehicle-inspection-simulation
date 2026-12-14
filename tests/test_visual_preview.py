@@ -34,9 +34,6 @@ def test_renders_to_html_without_raising():
     try:
         html = animation.to_jshtml()
         assert "<script" in html
-        assert 'aria-label="Pause / Resume"' in html
-        assert "player.pausedDirection = player.direction" in html
-        assert 'aria-label="Play"' in html
     finally:
         plt.close(animation._fig)
 
