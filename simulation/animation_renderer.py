@@ -20,9 +20,9 @@ from matplotlib.patches import Circle, Rectangle
 from .animation_controller import STATIONS, AnimationSnapshot
 from .config import SimulationConfig
 
-#: (x0, y0, width, height) for each station's zone, in data coordinates.
+#: Dört istasyonun ekrandaki dikdörtgen alanları. Yerleşim event graph ile aynı mantıkta: kayıt üstte, testler ortada, atölye yanda.
 _ZONES: dict[str, tuple[float, float, float, float]] = {
-    "registration": (-1.0, 14.6, 8.0, 3.0),
+    "registration": (-1.0, 14.6, 8.0, 3.0), 
     "emissions": (-1.0, 8.6, 8.0, 3.0),
     "brake_suspension": (-1.0, 2.6, 8.0, 3.0),
     "adjustment": (10.5, 5.6, 8.0, 3.0),
@@ -66,7 +66,7 @@ class RenderLayout:
     def ylim(self) -> tuple[float, float]:
         return (0.5, 18.5)
 
-
+#Servis slotlarını config'teki kapasiteye göre oluşturuyor.
 def build_layout(config: SimulationConfig) -> RenderLayout:
     """Capture each station's capacity once so per-frame draws stay cheap."""
     return RenderLayout(

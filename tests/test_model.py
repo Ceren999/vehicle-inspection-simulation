@@ -9,7 +9,7 @@ from simulation import SimulationConfig, run_simulation
 
 BASE_CONFIG = SimulationConfig()
 
-
+#Aynı seed (7) ile iki kez çalıştırınca metrikler ve olaylar birebir aynı olmalı. Deneylerin tekrar üretilebilir olduğunun kanıtı.
 def test_same_seed_is_reproducible():
     first = run_simulation(BASE_CONFIG, seed=7)
     second = run_simulation(BASE_CONFIG, seed=7)
@@ -17,7 +17,7 @@ def test_same_seed_is_reproducible():
     assert first.metrics == second.metrics
     assert first.events == second.events
 
-
+#Direkt geçen + tekrarla geçen + reddedilen = gelen araç. Hiçbir araç sistemde "kaybolmuyor".
 def test_vehicle_counts_are_conserved():
     result = run_simulation(BASE_CONFIG, seed=1)
 
@@ -29,7 +29,7 @@ def test_vehicle_counts_are_conserved():
     assert total == result.metrics["vehicles_arrived"]
     assert result.metrics["vehicles_arrived"] > 0
 
-
+#Bütün olasılıklar 0: Kimse kalmıyor, ret ve tekrar test yok, herkes direkt geçiyor, hiç test_fail olayı yok.
 def test_zero_failure_probability_means_no_rejection_and_no_retest():
     config = replace(
         BASE_CONFIG,
@@ -44,7 +44,7 @@ def test_zero_failure_probability_means_no_rejection_and_no_retest():
     assert result.metrics["vehicles_passed_direct"] == result.metrics["vehicles_arrived"]
     assert not any(e.event_type.startswith("test_fail") for e in result.events)
 
-
+#Emisyon ilk kalma 1, tekrar kalma 1: Herkes reddediliyor (ret oranı 1,0). Kimse fren istasyonuna ulaşmıyor. Her araç tam iki kez kalıyor (ilk + tekrar).
 def test_certain_first_failure_and_certain_retest_failure_rejects_everyone():
     config = replace(
         BASE_CONFIG,
@@ -63,7 +63,7 @@ def test_certain_first_failure_and_certain_retest_failure_rejects_everyone():
     assert len(first_failures) == result.metrics["vehicles_arrived"]
     assert len(retest_failures) == result.metrics["vehicles_arrived"]
 
-
+#İlk kalma 1, tekrar kalma 0: Kimse reddedilmiyor, herkes tekrar testle geçiyor, ayar atölyesi gerçekten kullanılıyor.
 def test_first_failure_then_certain_retest_pass_routes_through_adjustment():
     config = replace(
         BASE_CONFIG,
@@ -77,8 +77,7 @@ def test_first_failure_then_certain_retest_pass_routes_through_adjustment():
     assert result.metrics["vehicles_passed_retest"] == result.metrics["vehicles_arrived"]
     adjustment_visits = [e for e in result.events if e.station == "adjustment"]
     assert len(adjustment_visits) > 0
-
-
+#İki testte de ilk kalma 1.Her araç hem emisyondan hem frenden ilk seferde kalıyor ve tam 2 kez atölyeye gidiyor. Bu, tekrar test döngüsünün her istasyon için bağımsız olduğunu kanıtlıyor (tek bir ortak bayrak değil).
 def test_first_failure_at_both_different_test_stations_then_passes():
     # O3: a single vehicle fails its first attempt at emissions, is sent to
     # adjustment and passes the emissions re-test, then separately fails
@@ -126,7 +125,8 @@ def test_admitted_vehicle_finishes_adjustment_and_retest_after_closing():
         first_brake_suspension_failure_probability=0.0,
         retest_failure_probability=0.0,
     )
-    # One arrival at minute 1, an arrival candidate at closing, then 4 minutes of adjustment.
+   #Boş sistem (parametrize ile 20 ve 100 dakika): İlk varış kapanışa denk geliyor ya da sonrasında. Hiç araç girmiyor ve simülasyon tam kapanışta (20. dk) bitiyor. 20.0 değeri ayrıca "tam kapanış anında gelen araç kabul edilmiyor" kuralını (>=) test ediyor.
+   #Kapanıştan sonra bitirme: Kapanış 2. dk. Araç 1. dakikada geliyor: kayıt 3 dk (1→4), emisyon 2 dk (4→6, kalıyor), ayar 4 dk (6→10), tekrar emisyon (10→12), fren 1 dk (12→13). Çıkış tam 13. dakikada ve simülasyon da orada bitiyor. "Kapanıştan sonra içerideki araç bitirilir" kuralının elle hesaplanmış kanıtı.
     with patch("simulation.model.random.Random.expovariate", side_effect=(1.0, 1.0, 4.0)):
         result = run_simulation(config, seed=7)
 

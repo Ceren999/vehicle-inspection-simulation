@@ -1,29 +1,28 @@
-"""Event graph (Schruben notation) for the vehicle inspection station model.
+"""Araç muayene istasyonu modeli için olay çizgesi (Schruben gösterimi).
 
-Every node drawn here is a genuine EVENT (a circle) — there are no station
-"boxes". Each station (registration, emissions, brake_suspension, adjustment)
-is served by the same three events, since ``model._visit_station`` is shared
-code: ARRIVE(v, s) joins the FCFS queue, START(v, s) begins service once a
-server is free, END(v, s) finishes service and fires the routing edges that
-send the vehicle to its next event.
+Burada çizilen her düğüm gerçek bir OLAY'ı (bir daire) temsil eder; 
+istasyonları gösteren "kutular" bulunmaz. Her istasyon (kayıt, emisyon, fren-süspansiyon, ayarlama) aynı üç olay tarafından yönetilir; 
+zira ``model._visit_station`` ortak bir kod bloğudur: ARRIVE(v, s) aracı ilk gelen ilk hizmet alır (FCFS) kuyruğuna ekler, 
+START(v, s) bir hizmet birimi boşaldığında işlemi başlatır, 
+END(v, s) ise hizmeti sonlandırıp aracı bir sonraki olayına yönlendiren bağlantıları tetikler.
 
-Layout: the main flow (registration -> emissions -> brake_suspension ->
-depart) runs straight down a single column. Adjustment is drawn off to the
-side, at the same column as the two test stations only internally — its
-ARRIVE/START/END triple sits beside the main column, not between the
-emissions and brake_suspension rows — so the main-flow edges never have to
-detour around it, and every adjustment feedback edge (adjustment <-> the
-station that failed) is a short, unambiguous hop.
+Düzen: Ana akış (kayıt -> emisyon -> fren-süspansiyon -> ayrılış) tek bir sütun üzerinde aşağıya doğru ilerler. 
+Ayarlama istasyonu ise yan tarafta, diğer iki test istasyonuyla aynı sütun hizasında yer alır; 
+ancak bu yalnızca mantıksal bir yerleşimdir. Ayarlama istasyonuna ait ARRIVE/START/END üçlüsü, 
+emisyon ve fren-süspansiyon satırlarının arasına değil, ana sütunun yanına konumlandırılmıştır. 
+Böylece ana akış bağlantıları bu istasyonun etrafından dolanmak zorunda kalmaz; 
+ayrıca ayarlama geri bildirim bağlantılarının her biri (ayarlama istasyonu ile başarısız olan istasyon arasındaki bağlantı) 
+kısa ve net bir geçiş yolu oluşturur.
 
-Every edge clips to the node circles via matplotlib's patchA/patchB
-(instead of a fixed point-based shrink) so arrowheads stay correctly
-positioned at the circle boundary regardless of figure scale — a fixed
-point shrink works at one scale and silently hides arrowheads inside the
-node once the figure is resized.
+Tüm bağlantılar, düğüm dairelerine matplotlib'in `patchA/patchB` özellikleri kullanılarak bağlanır 
+(sabit bir nokta üzerinden daraltma yöntemi yerine). 
+Bu sayede, şeklin ölçeği değişse bile ok uçları daire sınırında doğru konumda kalır; 
+sabit nokta üzerinden daraltma yöntemi ise yalnızca belirli bir ölçekte düzgün çalışır, 
+şekil yeniden boyutlandırıldığında ise ok uçlarının düğüm dairesinin içinde kalıp görünmez olmasına yol açar.
 
-Solid edges are unconditional scheduling edges labeled with their time
-delay. Dashed edges are conditional scheduling edges labeled with the
-triggering condition (and delay, when not 0).
+Düz çizgiler, üzerlerinde zaman gecikmesi belirtilen, koşulsuz zamanlama bağlantılarıdır. 
+Kesik çizgiler ise tetikleyici koşulun (ve sıfırdan farklıysa zaman gecikmesinin) belirtildiği, koşullu zamanlama bağlantılarıdır.
+
 """
 
 from __future__ import annotations

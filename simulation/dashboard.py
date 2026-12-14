@@ -1,4 +1,4 @@
-"""Dashboard counts and guidance for the native HTML animation controls."""
+"""Saat, geçen/reddedilen/içerideki araç sayıları ve her istasyon için kuyruk ve doluluk çubukları."""
 
 from __future__ import annotations
 

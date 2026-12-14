@@ -31,8 +31,8 @@ class SimulationResult:
     events: tuple[SimulationEvent, ...]
 
 
-class _TimeAverage:
-    """Time-weighted average of an integer-valued step function."""
+class _TimeAverage: #zaman ağırlıklı ortalama
+    #Kuyruk uzunluğu Q(t), meşgul sunucu B(t) ve sistemdeki araç sayısı N(t) zamanla basamak basamak değişiyor.
 
     def __init__(self, env: simpy.Environment) -> None:
         self._env = env
@@ -52,10 +52,11 @@ class _TimeAverage:
             return 0.0
         area = self._area + self._value * (now - self._last_change)
         return area / now
-
+#Her +1/−1 değişimde "değer × geçen süre" alanını topluyor, sonra toplam süreye bölüyor.
 
 @dataclass
 class _StationStats:
+#Her istasyon için bir paket: SimPy Resource (kapasite = memur/hat/tamirci sayısı), servis süresi örnekleyicisi, kuyruk ve meşguliyet ortalamaları ve bekleme süreleri listesi. utilization() = ortalama meşgul sunucu / kapasite.
     name: str
     capacity: int
     resource: simpy.Resource
@@ -72,7 +73,7 @@ def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def _visit_station(
+def _visit_station( #bir aracın bir istasyona uğraması
     env: simpy.Environment,
     stats: _StationStats,
     rng: random.Random,
@@ -80,25 +81,26 @@ def _visit_station(
     log: "callable[[float, int, str, str | None], None]",
     vehicle_id: int,
 ):
-    """Join the FCFS queue, get served, and record delay/queue/busy stats."""
+    # Kuyruğa giriyor: Q +1, queue_enter kaydı.
     enter_time = env.now
     stats.queue_avg.change(1)
     log(enter_time, vehicle_id, "queue_enter", stats.name)
 
     with stats.resource.request() as request:
-        yield request
-        stats.queue_avg.change(-1)
+        yield request #yield request ile sıra bekliyor. SimPy istekleri geliş sırasıyla verdiği için FCFS.
+        stats.queue_avg.change(-1) #Sıra gelince: Q −1, bekleme süresi (şimdi − giriş) kaydediliyor, B +1, service_start.
         stats.delays.append(env.now - enter_time)
         stats.busy_avg.change(1)
         log(env.now, vehicle_id, "service_start", stats.name)
-
+    #max(min_duration, örnek) kadar env.timeout ile servis alıyor (negatif süreye karşı alt sınır).
         duration = max(min_duration, stats.sampler(rng))
         yield env.timeout(duration)
-
+    #B −1, service_end. with bloğu bitince sunucu otomatik serbest kalıyor.
         stats.busy_avg.change(-1)
         log(env.now, vehicle_id, "service_end", stats.name)
+#Bir aracın bir istasyona uğraması. Kuyruğa giriyor, resource.request() ile sıra bekliyor (FCFS, yani ilk gelen ilk hizmet alır), servis süresi kadar env.timeout ile bekliyor, sonra çıkıyor. Her adımda olay kaydı (queue_enter, service_start, service_end) tutuluyor.
 
-
+#ana fonksiyon
 def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
     """Run one independent replication with the given inputs and random seed.
 
@@ -127,7 +129,7 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
     reg_min, reg_mode, reg_max = config.registration_triangular
     emissions_mean, emissions_std = config.emissions_normal
     brake_low, brake_high = config.brake_suspension_uniform
-
+#PDF'teki dağılımlar burada fonksiyon olarak bağlanıyor: triangular, gauss, uniform, expovariate(1/15)
     station_specs = {
         "registration": (
             config.registration_clerks,
@@ -170,7 +172,7 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
         "passed_retest": [],
         "rejected": [],
     }
-
+#Aracın yolu. Önce kayıt, sonra her test için bir while döngüsü var. Geçerse devam ediyor. İlk seferde kalırsa (test_fail_first) ayar atölyesine gidiyor ve aynı testin kuyruğuna dönüyor. İkinci kez kalırsa (test_fail_retest) reddediliyor. Sonuç passed_direct, passed_retest veya rejected olarak kaydediliyor.
     def vehicle_process(vehicle_id: int):
         arrival_time = env.now
         system_avg.change(1)
@@ -197,7 +199,7 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
                     if is_retest
                     else first_failure_probability[station_name]
                 )
-                if rng.random() >= threshold:
+                if rng.random() >= threshold:#Eşik ilk denemede 0,15/0,10, tekrarda 0,20. rng.random() >= eşik ise geçti, döngüden çık.
                     log(env.now, vehicle_id, "test_pass", station_name)
                     break
 
@@ -228,7 +230,7 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
             "rejected" if outcome == "rejected" else "departure",
             None,
         )
-
+    #Araçlar ortalama 4 dakikada bir, üstel dağılımla geliyor.
     def arrival_process():
         closing_time = config.arrival_window_minutes
         vehicle_id = 0
@@ -240,13 +242,13 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
             yield env.timeout(interarrival)
             vehicle_id += 1
             env.process(vehicle_process(vehicle_id))
-
+    #Bir sonraki varış 480. dakikayı geçecekse kapanışa kadar bekleyip      duruyor. env.run() sınırsız çalıştığı için içerideki araçlar bitene kadar simülasyon devam ediyor, yani süre = max(480, son çıkış).
     env.process(arrival_process())
     env.run()
 
     vehicles_arrived = sum(len(times) for times in completed.values())
     all_times_in_system = [t for times in completed.values() for t in times]
-
+    #Çıktı olarak metrikler üretiliyor: gelen, direkt geçen, tekrar testle geçen ve reddedilen araç sayıları, ret oranı, sistemde ortalama süre (gruplara ayrılmış olarak da) ve her istasyon için ortalama bekleme, kuyruk uzunluğu ve kullanım oranı (utilization).
     metrics: dict[str, float | int] = {
         "simulation_duration_minutes": env.now,
         "vehicles_arrived": vehicles_arrived,
@@ -268,3 +270,4 @@ def run_simulation(config: SimulationConfig, seed: int) -> SimulationResult:
         metrics[f"utilization_{name}"] = stats.utilization()
 
     return SimulationResult(seed=seed, metrics=metrics, events=tuple(events))
+#Her aracı bir SimPy süreci, her istasyonu bir Resource olarak modelledim. Tekrar test döngüsünü while ile kurdum, Q(t), B(t) ve N(t) için zaman ağırlıklı ortalamayı kendi _TimeAverage sınıfımla hesapladım."

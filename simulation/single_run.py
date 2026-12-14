@@ -1,11 +1,11 @@
-"""Single-replication diagnostics: event-log reconstruction, cross-checks
-against ``SimulationResult.metrics``, and the B(t)/Q(t)/N(t) plots.
+"""Tekil simülasyon çalıştırmasına yönelik tanılama işlemleri: 
+olay günlüğü (event-log) yeniden oluşturma, ``SimulationResult.metrics`` 
+verileriyle çapraz kontroller ve B(t)/Q(t)/N(t) grafiklerini içerir.
 
-Everything here is derived independently from ``SimulationResult.events``.
-Comparing the reconstructed values against the time-weighted averages that
-``run_simulation`` tracks internally is the core single-run validation step
-(Project 17, I4): if they agree, both the event logging and the model's own
-bookkeeping are self-consistent.
+Buradaki tüm veriler, ``SimulationResult.events`` öğesinden bağımsız olarak türetilir. 
+Yeniden oluşturulan değerlerin, ``run_simulation`` işlevinin kendi içinde takip ettiği zamana ağırlıklı ortalamalarla 
+karşılaştırılması, tekil çalıştırma doğrulama sürecinin temel adımıdır (Proje 17, I4). Eğer bu değerler birbiriyle örtüşüyorsa, 
+hem olay günlüğü kaydı hem de modelin kendi içsel kayıt tutma mekanizması kendi içinde tutarlı demektir.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def _cumulative_series(
         values.append(current)
     return times, values
 
-
+#queue_length_series, busy_count_series, system_count_series: Olay kaydından Q(t) (kuyruk), B(t) (meşgul sunucu) ve N(t) (sistemdeki araç) basamak fonksiyonlarını sıfırdan yeniden kuruyor.
 def queue_length_series(events: Sequence[SimulationEvent], station: str) -> tuple[list[float], list[int]]:
     """Q(t): number waiting (not yet in service) at ``station``."""
 
@@ -88,7 +88,7 @@ def system_count_series(events: Sequence[SimulationEvent]) -> tuple[list[float],
 
     return _cumulative_series(events, delta)
 
-
+#Bu fonksiyonlardan zaman ortalamasını hesaplıyor.
 def time_average_from_series(times: Sequence[float], values: Sequence[int], end_time: float) -> float:
     """Time-weighted average of a step series over [0, end_time]."""
     if end_time <= 0:
@@ -99,7 +99,7 @@ def time_average_from_series(times: Sequence[float], values: Sequence[int], end_
     area += values[-1] * (end_time - times[-1])
     return area / end_time
 
-
+#Her aracın sonucunu (direkt geçti, tekrar testle geçti, reddedildi) olaylardan çıkarıyor.
 def reconstruct_vehicle_outcomes(events: Sequence[SimulationEvent]) -> dict[str, list[float]]:
     """Per-vehicle time-in-system, grouped by outcome, rebuilt from the log."""
     arrival_time: dict[int, float] = {}
@@ -121,7 +121,7 @@ def reconstruct_vehicle_outcomes(events: Sequence[SimulationEvent]) -> dict[str,
 
     return outcomes
 
-
+#Yeniden hesaplanan değerleri modelin kendi metrikleriyle karşılaştırıyor. Fark 1e-6'dan küçükse boş sözlük dönüyor.
 def validate_against_metrics(
     config: SimulationConfig, result: SimulationResult, tolerance: float = 1e-6
 ) -> dict[str, tuple[float, float]]:
@@ -182,7 +182,7 @@ def _plot_step(ax: plt.Axes, times: Sequence[float], values: Sequence[int], end_
     ax.margins(x=0.01)
     ax.set_ylim(bottom=-0.3)
 
-
+#Her istasyon için B(t) ve Q(t), ayrıca N(t) grafiği çiziyor.
 def plot_overview(result: SimulationResult) -> plt.Figure:
     """One figure: Q(t) and B(t) for every station, plus system-wide N(t)."""
     events = result.events

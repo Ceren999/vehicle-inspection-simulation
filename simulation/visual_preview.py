@@ -1,11 +1,7 @@
 """Combined 2D station view + dashboard animation (I7 + I8).
 
-Pairs simulation.animation_renderer (station zones and vehicle markers)
-with simulation.dashboard (clock, queue, and occupancy readouts) in one
-figure, replaying a SimulationResult through Ceren's C7 AnimationController.
-Like Ceren's diagnostic preview, this returns a FuncAnimation meant for
-``to_jshtml()`` — the HTML player supplies play/pause/scrub controls, so no
-custom widgets are needed for a Colab-friendly, static-export-safe preview.
+İkisini tek figürde birleştirip FuncAnimation ile animasyon yapıyor. 
+to_jshtml() ile Colab'da oynat, durdur ve ileri sar kontrolleri olan HTML oynatıcı olarak gösteriliyor.
 """
 
 from __future__ import annotations
