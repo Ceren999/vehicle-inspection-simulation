@@ -150,10 +150,12 @@ def run(
 
     plots = [
         ("avg_delay_emissions", plot_lane_metric, lane_result, "emissions_delay_means", lane_dir),
+        ("utilization_emissions", plot_lane_metric, lane_result, "emissions_utilization_means", lane_dir),
         ("avg_time_in_system", plot_lane_metric, lane_result, "time_in_system_means", lane_dir),
         ("avg_delay_emissions", plot_lane_difference, lane_result, "emissions_delay_difference", lane_dir),
         ("rejection_rate", plot_lane_difference, lane_result, "rejection_rate_difference", lane_dir),
         ("avg_delay_adjustment", plot_mechanic_metric, mechanic_result, "adjustment_delay_means", mechanic_dir),
+        ("utilization_adjustment", plot_mechanic_metric, mechanic_result, "adjustment_utilization_means", mechanic_dir),
         ("avg_time_in_system", plot_mechanic_metric, mechanic_result, "time_in_system_means", mechanic_dir),
         ("avg_delay_adjustment", plot_mechanic_difference, mechanic_result, "adjustment_delay_difference", mechanic_dir),
         ("rejection_rate", plot_mechanic_difference, mechanic_result, "rejection_rate_difference", mechanic_dir),
